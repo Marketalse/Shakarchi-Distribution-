@@ -145,7 +145,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
         <div className="summary-line"><span>Collected</span><strong>{money(selected.collected)}</strong></div>
         <div className="summary-line"><span>Balance</span><strong>{money(selected.outstanding)}</strong></div>
       </section>
-      <InvoicePdfActions invoiceId={selected.id}/><button onClick={() => void share()}>Share text summary</button>
+      <div className="invoice-share-row"><InvoicePdfActions invoiceId={selected.id} compact/><button type="button" onClick={() => void share()}>Share text summary</button></div>
       <div className="invoice-dispatch-actions"><button type="button" className="icon-button dispatch-copy-button" aria-label="Copy dispatch note" title="Copy dispatch note" disabled={!lines?.length} onClick={() => void copyDispatchNote()}><MobileIcon name="box" size={20}/></button></div>
       {['Unpaid','Partially paid'].includes(selected.payment_status) && <Link className="button primary invoice-collect-action" to={'/admin/collections?invoice='+selected.id}>Record payment</Link>}
       {embedded&&<Link className="button" to={(embedded?'/admin/collections?invoice=':'/admin?invoice=') + selected.id}>Manage collections and reminders</Link>}
