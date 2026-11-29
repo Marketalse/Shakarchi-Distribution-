@@ -324,6 +324,10 @@
 /* Keep the client identity clean inside its existing card; keyboard focus remains visible. */
 .mobile-shell .list .retail-row > a.client-identity { border:0; box-shadow:none; background:transparent; }
 
+/* Annotation #12.1: keep the invoice PDF and text summary actions together. */
+.mobile-shell .invoice-share-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0; }
+.mobile-shell .invoice-share-row .invoice-pdf-actions { flex:1 1 150px; min-width:0; margin:0; }
+.mobile-shell .invoice-share-row .invoice-pdf-actions button,.mobile-shell .invoice-share-row>button { flex:1 1 150px; min-width:0; min-height:44px; margin:0; }
 /* Annotation #9-B: three compact client workspace destinations. */
 .mobile-shell .retail-action-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
 .mobile-shell .retail-action-nav button { display:flex; min-width:0; min-height:72px; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:8px 4px; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink); font-size:11px; }
