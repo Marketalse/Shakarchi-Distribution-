@@ -1,9 +1,11 @@
-import {formatUsd} from './money'
+import {formatUsd,formatIqdRate} from './money'
 import {invoiceItem,invoiceQuantity,invoiceSellingPrice,invoiceUnit,type ProductSnapshot} from './invoice-display'
 export type PdfInvoice={id:string;invoice_no:number;total:string;collected:string;outstanding:string;payment_status:string;created_at:string;recipient_snapshot:{name?:string}|null}
+/** Indicative IQD figure at the rate in force on the invoice date; omitted when no rate was in force. */
+export type PdfIqd={iqd:string;rate:string}
 export type PdfLine={id:string;quantity:number;unit_price:string;line_total:string;product_snapshot:ProductSnapshot|null}
 /** Canvas text uses the browser's Unicode/Arabic shaping; PDFs contain raster pages, not selectable text. */
-export async function invoicePdf(invoice:PdfInvoice,lines:PdfLine[]):Promise<File>{
+export async function invoicePdf(invoice:PdfInvoice,lines:PdfLine[],iqd?:PdfIqd):Promise<File>{
  if(!lines.length)throw Error('Invoice items are not ready. Sync and retry.')
  const {jsPDF}=await import('jspdf')
  if(document.fonts)await document.fonts.ready
@@ -23,6 +25,7 @@ export async function invoicePdf(invoice:PdfInvoice,lines:PdfLine[]):Promise<Fil
  }
  ensure(190);y+=20
  for(const [label,amount]of [['Total',invoice.total],['Collected',invoice.collected],['Balance',invoice.outstanding]]){text(label,60,y,800,26,true);text(formatUsd(amount),960,y,230,26,true);y+=45}
+ if(iqd){ensure(110);text('IQD equivalent (indicative)',60,y,800,22);text(`${iqd.iqd} IQD`,880,y,310,22,true);y+=32;text(`At ${formatIqdRate(iqd.rate)}, the rate in force on the invoice date.`,60,y,1100,18);y+=40}
  ensure(75);text('This invoice is not proof of payment for any unpaid balance.',60,y+25,1100,20)
  finish();return new File([pdf.output('blob')],`Invoice-${String(invoice.invoice_no).replace(/[^0-9A-Za-z-]/g,'')}.pdf`,{type:'application/pdf'})
 }
