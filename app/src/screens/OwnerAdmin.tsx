@@ -10,7 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { openSharedVisit } from '../lib/shared-visit'
 import { supabase } from '../lib/supabase'
 import { formatUsd, localToUsd } from '../lib/money'
-import { operation, soloApi, type CollectionRequest, type Operation } from '../lib/solo-api'
+import { collectionReasonProblem, operation, soloApi, type CollectionRequest, type Operation } from '../lib/solo-api'
 
 type Row = Record<string, unknown> & { id?: string; order_id?: string }
 const format = (value: unknown) => String(value ?? '—')
@@ -163,6 +163,8 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       switch (form.dataset.kind) {
         case 'collection': {
           if (!invoice) throw Error('Select an invoice.')
+          const reasonProblem = collectionReasonProblem(get('kind'), get('reason'))
+          if (reasonProblem) throw Error(reasonProblem)
           const request: CollectionRequest = {
             currency: 'USD', order_id: orderId, outlet_id: String(invoice.outlet_id),
             kind: get('kind') as CollectionRequest['kind'],
@@ -337,7 +339,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
           <label>Original receipt for refund or correction<select name="receipt_id" value={receiptId} onChange={event => setReceiptId(event.target.value)}><option value="">Choose receipt</option>
             {receipts.map((row,index) => <option key={row.id} value={row.id}>{retailReferenceText(invoiceRetailReference(invoice,records('outlets')))} · Receipt {index+1} · {format(row.amount)} · {date(row.collected_at)}</option>)}
           </select></label>
-          <label>Reason for refund or correction<input name="reason" /></label>
+          <label>Reason for refund or correction{collectionKind !== 'receipt' && ' (required)'}<input name="reason" required={collectionKind !== 'receipt'} /></label>
           {submitButton}
         </form>
         <h2 id="collection-reminder">Collection reminder</h2>

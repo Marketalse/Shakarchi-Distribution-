@@ -81,3 +81,8 @@ export function soloApi(client: SupabaseClient) {
     }>) => call<{ imported: number }>('import_solo_data_v2', command),
   }
 }
+
+/** The database rejects a refund or correction without a reason, and a queued request cannot be edited. Catch it before it is queued. */
+export function collectionReasonProblem(kind: string, reason: string): string | undefined {
+  return kind !== 'receipt' && !reason.trim() ? 'Enter a reason for a refund or correction.' : undefined
+}
