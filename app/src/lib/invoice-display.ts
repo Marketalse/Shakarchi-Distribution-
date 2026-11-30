@@ -52,3 +52,12 @@ export function dispatchNote(
     ...[...groups].flatMap(([brand, rows]) => ['', `*${brand}*`, ...rows]),
   ].join('\n')
 }
+
+export type ClientPaymentStatus = 'Paid' | 'Partially paid' | 'Unpaid' | 'No invoices'
+/** Where a client stands on dues. Only invoices with a balance count: none left is Paid; some money received toward the open ones is Partially paid; none is Unpaid. */
+export function clientPaymentStatus(invoices: { collected: string | number; outstanding: string | number }[]): ClientPaymentStatus {
+  if (!invoices.length) return 'No invoices'
+  const open = invoices.filter(row => usdCents(row.outstanding) > 0n)
+  if (!open.length) return 'Paid'
+  return open.some(row => usdCents(row.collected) > 0n) ? 'Partially paid' : 'Unpaid'
+}

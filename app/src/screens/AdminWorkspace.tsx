@@ -9,6 +9,7 @@ import {watchAdminRefresh} from '../lib/admin-refresh';
 import {operationalReport} from '../lib/operational-report';
 import {catalogSales} from '../lib/catalog-report';
 import {PAGE_SIZES, pageSlice} from '../lib/catalog-display';
+import {clientPaymentStatus} from '../lib/invoice-display';
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { liveQuery } from 'dexie';
@@ -288,7 +289,8 @@ function ClientDirectory() {
     [query, setQuery] = useState(''),
     [error, setError] = useState('');
   const balances = new Map<string, string[]>();
-  data.invoices.forEach(i => balances.set(i.outlet_id, [...(balances.get(i.outlet_id) ?? []), String(i.outstanding)]));
+  const byClient = new Map<string, AdminInvoice[]>();
+  data.invoices.forEach(i => { balances.set(i.outlet_id, [...(balances.get(i.outlet_id) ?? []), String(i.outstanding)]); byClient.set(i.outlet_id, [...(byClient.get(i.outlet_id) ?? []), i]) });
   const shown = data.clients.filter(c => [c.retail_name, c.area, c.province, c.owner_phone ?? ''].some(v => v.toLowerCase().includes(query.trim().toLowerCase())));
   async function openClient(client: AdminData['clients'][number]) {
     try {
@@ -314,6 +316,7 @@ function ClientDirectory() {
 <th>Location</th>
 <th>Outlet type</th>
 <th>Balance</th>
+<th>Payment status</th>
 <th>Status</th>
 </tr>
 </thead>
@@ -324,6 +327,9 @@ function ClientDirectory() {
 <td>{[c.province, c.area].filter(Boolean).join(' · ')}</td>
 <td>{c.outlet_type}</td>
 <td>{formatUsd(sumUsd(balances.get(c.id) ?? []))}</td>
+<td>
+<Status value={clientPaymentStatus(byClient.get(c.id) ?? [])} />
+</td>
 <td>
 <Status value={c.archived_at ? 'Archived' : 'Active'} />
 </td>

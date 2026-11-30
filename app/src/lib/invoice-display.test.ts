@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {invoiceItem,clientDebt,dispatchNote,type ProductSnapshot} from './invoice-display'
+import {invoiceItem,clientDebt,dispatchNote,clientPaymentStatus,type ProductSnapshot} from './invoice-display'
 import {baghdadDay} from './reporting'
 
 describe('customer invoice presentation and debt',()=>{
@@ -49,5 +49,25 @@ describe('dispatch note',()=>{
  it('keeps the legacy-unit wording for old invoices and labels a missing brand',()=>{
   const text=dispatchNote(header,[{product_snapshot:{flavour:'Old',contract_version:1},quantity:3}])
   expect(text).toContain('*BRAND NOT RECORDED*');expect(text).toContain('1. Old | 3 (legacy unit)')
+ })
+})
+
+describe('client payment status',()=>{
+ const inv=(collected:string|number,outstanding:string|number)=>({collected,outstanding})
+ it('says Paid when no invoice has a balance, and No invoices when there are none',()=>{
+  expect(clientPaymentStatus([])).toBe('No invoices')
+  expect(clientPaymentStatus([inv('100.00','0.00'),inv('50.50','0.00')])).toBe('Paid')
+ })
+ it('says Unpaid when dues exist and nothing was received toward them',()=>{
+  expect(clientPaymentStatus([inv('0.00','100.00')])).toBe('Unpaid')
+  expect(clientPaymentStatus([inv('0.00','100.00'),inv('0.00','20.00')])).toBe('Unpaid')
+ })
+ it('says Partially paid when some money was received toward an open invoice',()=>{
+  expect(clientPaymentStatus([inv('40.00','60.00')])).toBe('Partially paid')
+  expect(clientPaymentStatus([inv('0.00','100.00'),inv('10.00','5.00')])).toBe('Partially paid')
+ })
+ it('ignores settled invoices when judging open dues, and reads numeric strings exactly',()=>{
+  expect(clientPaymentStatus([inv('100.00','0.00'),inv('0.00','75.00')])).toBe('Unpaid')
+  expect(clientPaymentStatus([inv(0,0.01)])).toBe('Unpaid')
  })
 })
