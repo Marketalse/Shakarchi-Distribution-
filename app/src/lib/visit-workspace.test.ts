@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {LocalDb} from './db'
 import {bindWorkspaceOwner,openCaptureSession,newSurveyDraft,saveSurveyDraft} from './capture-store'
-import {visitPayments,lastCompletedVisit,visitRows,localVisitWork,type VisitInvoice} from './visit-workspace'
+import {visitPayments,visitSales,lastCompletedVisit,visitRows,localVisitWork,type VisitInvoice} from './visit-workspace'
 const at=new Date('2026-11-24T10:00:00Z')
 const invoice=(id:string,due_date:string|null,outstanding='10.10',outlet_id='client'):VisitInvoice=>({id,invoice_no:1,outlet_id,due_date,outstanding,total:'10.10',created_at:'2026-11-23T12:00:00Z'})
 const dbs:LocalDb[]=[]
@@ -17,4 +17,13 @@ describe('read-only visit preparation',()=>{
  it('does not fabricate an empty history when an offline source is unavailable',async()=>{const db=await setup();vi.stubGlobal('navigator',{onLine:false});await expect(visitRows(db,null,'owner','client','visits','*')).rejects.toThrow('Not available offline yet')})
  it('rejects another owner before returning cached records',async()=>{const db=await setup();await expect(visitRows(db,null,'other','client','visits','*')).rejects.toThrow('owner mismatch')})
  it('finds local unfinished work without changing session or frozen draft state',async()=>{const db=await setup();const session=await openCaptureSession(db,'owner','client');const draft={...newSurveyDraft(session),version_id:'version',brand_id:'brand',raw_answers:{answer:'saved'}};await saveSurveyDraft(db,draft);await db.local_meta.put({key:'order-draft:owner:client',value:JSON.stringify({lines:{sku:0.5}})});const before=await db.capture_drafts.toArray();const result=await localVisitWork(db,'owner','client');expect(result.hasOrder).toBe(true);expect(result.session?.id).toBe(session.id);expect(result.drafts).toHaveLength(1);expect(result.forms).toBeUndefined();expect(await db.capture_drafts.toArray()).toEqual(before);expect(await db.capture_sessions.count()).toBe(1);expect(await db.commands.count()).toBe(0)})
+})
+
+describe('customer sales summary',()=>{
+ it('totals only this customer and derives collected from total minus outstanding',()=>{
+  const rows=[{...invoice('a',null,'30.00'),total:'100.00'},{...invoice('b',null,'0.00'),total:'50.25'},{...invoice('c',null,'9.00','other'),total:'9.00'}]
+  expect(visitSales(rows,'client')).toEqual({invoices:2,sales:'150.25',collected:'120.25'})
+  expect(visitSales([],'client')).toEqual({invoices:0,sales:'0.00',collected:'0.00'})
+ })
+ it('rejects duplicate invoice identities rather than doubling a total',()=>{expect(()=>visitSales([invoice('same',null),invoice('same',null)],'client')).toThrow('Duplicate invoice')})
 })

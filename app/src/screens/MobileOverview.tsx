@@ -1,19 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../lib/db'
+import { fieldTable } from '../lib/offline'
+import { invoiceSummary } from '../lib/operational-report'
+import { formatUsd } from '../lib/money'
 import { MobileIcon } from './MobileIcon'
 
-/** Field capture only. Reporting and controls belong to the admin website. */
+type SnapshotInvoice = { created_at: string; total: string; outstanding: string }
+const PERIODS = [{ key: 'today', label: 'Today' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }] as const
+
+/** Field capture only. Reporting and controls belong to the admin website; the two invoice totals below only read the saved snapshot. */
 export function MobileOverview({ version }: { version: number }) {
-  const [state, setState] = useState<{version:number; clients?:number; drafts?:number; error?:string}>({version})
+  const [state, setState] = useState<{version:number; clients?:number; drafts?:number; invoices?:SnapshotInvoice[]; at?:number; error?:string}>({version})
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]['key']>('today')
   useEffect(() => {
     let active = true
-    void Promise.all([db.outlets.count(),db.capture_drafts.filter(d => ['editing','queued','rejected'].includes(d.status)).count()]).then(([clients,drafts]) => {
-      if(active)setState({version,clients,drafts})
+    void Promise.all([db.outlets.count(),db.capture_drafts.filter(d => ['editing','queued','rejected'].includes(d.status)).count(),fieldTable<SnapshotInvoice>(db,'solo_invoice_balances').catch(() => undefined)]).then(([clients,drafts,invoices]) => {
+      if(active)setState({version,clients,drafts,invoices,at:Date.now()})
     },error => {if(active)setState({version,error:String(error.message || error)})})
     return () => {active=false}
   },[version])
   const current = state.version === version
+  let summary: ReturnType<typeof invoiceSummary> | undefined, summaryError = ''
+  try { if (current && state.invoices && state.at) summary = invoiceSummary(state.invoices, period, new Date(state.at)) } catch (e) { summaryError = e instanceof Error ? e.message : String(e) }
   return <main className="mobile-overview">
     <section className="sales-hero"><p>Field workspace</p><strong>Ready for your next visit.</strong><span>Capture once. Keep moving.</span></section>
     {current && state.error && <p role="alert" className="error">{state.error}</p>}
@@ -23,6 +32,14 @@ export function MobileOverview({ version }: { version: number }) {
       <Link className="dashboard-action" to="/admin/collections"><MobileIcon name="wallet" size={22}/><span>Cash collection</span></Link>
       <Link className="dashboard-action" to="/" aria-label="Survey: choose a client"><MobileIcon name="check" size={22}/><span>Survey</span></Link>
     </div>
+    <section className="overview-invoices" aria-label="Invoice totals">
+      <div className="period-toggle" role="group" aria-label="Period">{PERIODS.map(p => <button key={p.key} type="button" aria-pressed={period === p.key} className={period === p.key ? 'active' : ''} onClick={() => setPeriod(p.key)}>{p.label}</button>)}</div>
+      <div className="overview-metrics">
+        <div className="overview-metric soft"><MobileIcon name="invoice" /><span>Invoice amount</span><strong>{summary ? formatUsd(summary.amount) : '—'}</strong></div>
+        <div className="overview-metric"><MobileIcon name="wallet" /><span>Unpaid invoices</span><strong>{summary ? summary.unpaid : '—'}</strong></div>
+      </div>
+      <p className="muted">{summaryError || (current && state.invoices ? 'From invoices saved on this phone at the last sync.' : 'Sync to load invoices.')}</p>
+    </section>
     <div className="overview-metrics"><Link to="/" className="overview-metric soft"><MobileIcon name="shop" /><span>Clients on this device</span><strong>{current ? state.clients ?? '—' : '—'}</strong></Link><Link to="/" className="overview-metric"><MobileIcon name="invoice" /><span>Survey drafts on this device</span><strong>{current ? state.drafts ?? '—' : '—'}</strong></Link></div>
     <p className="muted">Use Sync to send saved work. Your submitted work appears in the manager portal.</p>
   </main>
