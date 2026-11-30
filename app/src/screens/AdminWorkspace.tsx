@@ -8,6 +8,7 @@ import {invoiceGrossProfit, receivablesAging} from '../lib/finance-reports';
 import {watchAdminRefresh} from '../lib/admin-refresh';
 import {operationalReport} from '../lib/operational-report';
 import {catalogSales} from '../lib/catalog-report';
+import {PAGE_SIZES, pageSlice} from '../lib/catalog-display';
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { liveQuery } from 'dexie';
@@ -501,20 +502,24 @@ function Catalog() {
     } = useWorkspace(),
     [params] = useSearchParams(),
     [query, setQuery] = useState(''),
-    [brand, setBrand] = useState('All');
+    [brand, setBrand] = useState('All'),
+    [page, setPage] = useState(1),
+    [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(100);
   const section = params.get('section') === 'brands' ? 'Brands' : 'Products';
   if (section === 'Brands') return <>
 <Link className="admin-secondary" to="/admin/catalog">Back to catalog</Link>
 <OwnerAdmin section="Brands" embedded onChanged={refresh} />
 </>;
   const shown = data.products.filter(p => (brand === 'All' || p.brand === brand) && [p.flavour, p.product_line].some(v => v.toLowerCase().includes(query.trim().toLowerCase())));
+  const sorted = [...shown].sort((a, b) => [a.brand, a.product_line, a.flavour].join().localeCompare([b.brand, b.product_line, b.flavour].join()));
+  const paged = pageSlice(sorted, page, pageSize);
   return <Panel title="Product records" action={<div className="admin-toolbar">
 <Link className="admin-secondary" to="/admin/catalog?section=brands">Manage brands</Link>
 <Link className="admin-primary" to="/admin/catalog/new">Add product</Link>
 </div>}>
 <div className="admin-toolbar">
-<input type="search" aria-label="Search product records" placeholder="Search product names or lines" value={query} onChange={e => setQuery(e.target.value)} />
-<select aria-label="Filter product brand" value={brand} onChange={e => setBrand(e.target.value)}>
+<input type="search" aria-label="Search product records" placeholder="Search product names or lines" value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} />
+<select aria-label="Filter product brand" value={brand} onChange={e => { setBrand(e.target.value); setPage(1) }}>
 <option>All</option>{[...new Set(data.products.map(p => p.brand).filter(Boolean))].sort().map(b => <option key={b!}>{b}</option>)}</select>
 </div>
 <div className="admin-table-scroll">
@@ -529,7 +534,7 @@ function Catalog() {
 <th>Record</th>
 </tr>
 </thead>
-<tbody>{[...shown].sort((a, b) => [a.brand, a.product_line, a.flavour].join().localeCompare([b.brand, b.product_line, b.flavour].join())).map(p => <tr key={p.id}>
+<tbody>{paged.rows.map(p => <tr key={p.id}>
 <td>{p.flavour || p.product_line}</td>
 <td>{p.brand || 'Unassigned'}</td>
 <td>{p.product_line}</td>
@@ -542,7 +547,15 @@ function Catalog() {
 </td>
 </tr>)}</tbody>
 </table>
-</div>{!shown.length && <p className="admin-empty">No product records match this view.</p>}</Panel>;
+</div>{!shown.length ? <p className="admin-empty">No product records match this view.</p> : <nav className="admin-pager" aria-label="Catalog pages">
+<p role="status">Showing {paged.from.toLocaleString('en-US')}–{paged.to.toLocaleString('en-US')} of {paged.total.toLocaleString('en-US')}</p>
+<label>Rows per page <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value) as (typeof PAGE_SIZES)[number]); setPage(1) }}>{PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+<div className="admin-toolbar">
+<button type="button" className="admin-secondary" disabled={paged.page <= 1} onClick={() => setPage(paged.page - 1)}>Previous</button>
+<span>Page {paged.page} of {paged.pages}</span>
+<button type="button" className="admin-secondary" disabled={paged.page >= paged.pages} onClick={() => setPage(paged.page + 1)}>Next</button>
+</div>
+</nav>}</Panel>;
 }
 function ProductEditor() {
   const {

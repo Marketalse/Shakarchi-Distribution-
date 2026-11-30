@@ -889,3 +889,8 @@
 .manager-relationship strong { font-size:18px; overflow-wrap:anywhere; }
 .manager-relationship a { display:inline-flex; align-items:center; min-height:44px; font-size:12px; overflow-wrap:anywhere; }
 @media(max-width:760px){.manager-relationship{grid-template-columns:1fr}}
+
+.admin-pager{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:16px}
+.admin-pager p,.admin-pager label{margin:0;font-size:13px}
+.admin-pager .admin-toolbar{align-items:center}
+.admin-pager button:disabled{opacity:.45;cursor:not-allowed}
