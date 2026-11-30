@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {invoiceItem,clientDebt} from './invoice-display'
+import {invoiceItem,clientDebt,dispatchNote,type ProductSnapshot} from './invoice-display'
 import {baghdadDay} from './reporting'
 
 describe('customer invoice presentation and debt',()=>{
@@ -25,4 +25,29 @@ describe('customer invoice presentation and debt',()=>{
 it('renders declared Pack quantities and matching selling prices without rescaling legacy history',async()=>{
  const {invoiceQuantity,invoiceSellingPrice}=await import('./invoice-display');const snapshot={contract_version:2,base_uom:'half_pack',packs_per_box:10};
  expect(invoiceQuantity(snapshot,3)).toBe('1 Pack · ½ Pack');expect(invoiceSellingPrice(snapshot,'9.95')).toBe('19.90');expect(invoiceSellingPrice(null,'9.95')).toBe('9.95');expect(invoiceQuantity(null,3)).toBe('3 (legacy unit)');
+})
+
+describe('dispatch note',()=>{
+ const v2=(brand:string,flavour:string):ProductSnapshot=>({brand,flavour,contract_version:2,base_uom:'half_pack'})
+ const header={store:'Clever',phone:'٠٧٥٠٨٨٨٢٢٢٦',location:'زنجلي, Nineveh'}
+ it('groups items by brand with numbering that restarts and pack quantities',()=>{
+  const lines=[
+   {product_snapshot:v2('Lost Mary','Watermelon Mint'),quantity:5},{product_snapshot:v2('Lost Mary','Love dream_English'),quantity:11},
+   {product_snapshot:v2('Lost Mary','Blue Raz Lemonade'),quantity:14},{product_snapshot:v2('KNZBAR','Martino'),quantity:2},{product_snapshot:v2('KNZBAR','Berry ice'),quantity:7},
+  ]
+  expect(dispatchNote(header,lines)).toBe([
+   '🏬 Store: Clever','📞 Phone: ٠٧٥٠٨٨٨٢٢٢٦','📍 Location: زنجلي, Nineveh','','📦 Order Details','',
+   '*LOST MARY*','1. Watermelon Mint | 2.5 Packs','2. Love dream_English | 5.5 Packs','3. Blue Raz Lemonade | 7 Packs','',
+   '*KNZBAR*','1. Martino | 1 Pack','2. Berry ice | 3.5 Packs',
+  ].join('\n'))
+ })
+ it('never includes prices or totals and keeps pipes, stars and line breaks out of the text',()=>{
+  const text=dispatchNote({store:'A|B\nShop',phone:'1',location:'x'},[{product_snapshot:{...v2('B*rand','Fla|vour\nX'),unit_price:'9.99'} as ProductSnapshot,quantity:2}])
+  expect(text).not.toMatch(/\$|9\.99|total|price/i)
+  expect(text).toContain('🏬 Store: A B Shop');expect(text).toContain('*B RAND*');expect(text).toContain('1. Fla vour X | 1 Pack')
+ })
+ it('keeps the legacy-unit wording for old invoices and labels a missing brand',()=>{
+  const text=dispatchNote(header,[{product_snapshot:{flavour:'Old',contract_version:1},quantity:3}])
+  expect(text).toContain('*BRAND NOT RECORDED*');expect(text).toContain('1. Old | 3 (legacy unit)')
+ })
 })

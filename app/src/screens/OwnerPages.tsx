@@ -8,7 +8,7 @@ import {fieldTable} from '../lib/offline'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MobileIcon } from './MobileIcon'
-import { invoiceItem, invoiceQuantity, invoiceUnit, invoiceSellingPrice, type ProductSnapshot } from '../lib/invoice-display'
+import { dispatchNote, invoiceItem, invoiceQuantity, invoiceUnit, invoiceSellingPrice, type ProductSnapshot } from '../lib/invoice-display'
 import '../invoice.css'
 import { formatUsd } from '../lib/money'
 import { supabase } from '../lib/supabase'
@@ -108,21 +108,10 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
   async function copyDispatchNote() {
     if (!selected || !lines?.length) { setError('Invoice items are not ready to copy.'); return }
     const client=retails.find(row=>row.id===selected.outlet_id)
-    const clean=(value:unknown)=>String(value??'').replace(/[\r\n|]+/g,' ').trim()||'—'
     const store=selected.recipient_snapshot?.name || lineState?.clientName || client?.retail_name || 'Store name not recorded'
     const phone=client?.owner_phone?.trim() || 'Not recorded'
     const location=client?.address?.trim() || [client?.area,client?.province].filter(Boolean).join(', ') || 'Not recorded'
-    const rows=[['Brand','Flavor','Qty'],...lines.map(line=>{
-      const item=invoiceItem(line.product_snapshot)
-      return [clean(item.brand),clean(item.name),clean(invoiceQuantity(line.product_snapshot,line.quantity))]
-    })]
-    const widths=rows[0].map((_,column)=>Math.max(...rows.map(row=>row[column].length)))
-    const tableLine=(row:string[])=>row.map((cell,column)=>cell.padEnd(widths[column])).join(' | ')
-    const text=[
-      '🏬 Store: '+clean(store)+' · 📞 Phone: '+clean(phone),'📍 Location: '+clean(location),'',
-      '📦 Order Details',tableLine(rows[0]),widths.map(width=>'-'.repeat(width)).join('-+-'),
-      ...rows.slice(1).map(tableLine),
-    ].join('\n')
+    const text=dispatchNote({store,phone,location},lines)
     try {
       if (!navigator.clipboard?.writeText) throw Error('Clipboard access is unavailable in this browser.')
       await navigator.clipboard.writeText(text)
