@@ -162,13 +162,12 @@ function FieldOperations() {
  return <Panel title="Confirmed field activity" action={<span className="admin-badge">Baghdad recorded dates</span>}>
  <p className="admin-subtle">Last fetched {recorded(data.loadedAt)}. Shows uploaded data only. Unsent phone drafts appear after syncing.</p>
  {error?<p role="alert" className="error">{error}</p>:result&&<>
- <div className="admin-metrics four">
- <Metric label="Visits recorded" value={result.started} detail="Started in selected period" />
+ <div className="admin-metrics">
  <Metric label="Visits completed" value={result.completed} detail="Finished in selected period" />
  <Metric label="Stores visited" value={result.clientsVisited} detail="Distinct stores with completed stops" />
  <Metric label="Open visits" value={result.open} detail="Current unfinished stops · all dates" />
  <Metric label="Survey forms received" value={result.forms} detail="Confirmed form submissions in period" />
- <Metric label="Market observations" value={result.observations} detail="Separate from survey-form responses" />
+ <Metric label="Market observations" value={result.observations} detail="Competitor brand and price notes logged in the field. Not survey answers" />
  </div>
  <p className="admin-subtle">An order and survey at one stop count as one visit. Dates reflect when work was recorded online. Offline work may appear on its upload date.</p>
  <details><summary>Recent confirmed activity</summary>{result.activity.length?<div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Recorded · Baghdad</th><th>Client</th><th>Activity</th></tr></thead><tbody>{result.activity.map(row=><tr key={row.key}><td>{recorded(row.at)}</td><td><Link to={'/admin/clients/'+row.outlet_id}><RetailTag {...retailReference(row.outlet_id,data.clients)}/></Link></td><td>{row.kind}</td></tr>)}</tbody></table></div>:<p>No confirmed activity in this period.</p>}</details>
