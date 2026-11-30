@@ -24,3 +24,31 @@ export function invoiceQuantity(snapshot: ProductSnapshot | null, quantity: numb
 export function invoiceUnit(snapshot: ProductSnapshot | null) { return snapshot?.contract_version === 2 ? ' / Pack' : ' / legacy unit' }
 
 export function invoiceSellingPrice(snapshot: ProductSnapshot | null, price: string | number) { return snapshot?.contract_version === 2 ? multiplyUsd(price,2) : String(price) }
+
+const oneLine = (value: unknown) => String(value ?? '').replace(/[\r\n|*]+/g, ' ').replace(/\s+/g, ' ').trim() || '—'
+function dispatchQuantity(snapshot: ProductSnapshot | null, quantity: number) {
+  if (snapshot?.contract_version === 2 && snapshot.base_uom === 'half_pack') {
+    const packs = quantity / 2
+    return `${packs} ${packs === 1 ? 'Pack' : 'Packs'}`
+  }
+  return invoiceQuantity(snapshot, quantity)
+}
+/** Plain-text dispatch note for the warehouse: store header, then items grouped by brand. Never includes prices or totals. */
+export function dispatchNote(
+  header: { store: string; phone: string; location: string },
+  lines: { product_snapshot: ProductSnapshot | null; quantity: number }[],
+) {
+  const groups = new Map<string, string[]>()
+  for (const line of lines) {
+    const item = invoiceItem(line.product_snapshot)
+    const brand = item.brand === '—' ? 'BRAND NOT RECORDED' : oneLine(item.brand).toUpperCase()
+    const rows = groups.get(brand) ?? []
+    rows.push(`${rows.length + 1}. ${oneLine(item.name)} | ${oneLine(dispatchQuantity(line.product_snapshot, line.quantity))}`)
+    groups.set(brand, rows)
+  }
+  return [
+    '🏬 Store: ' + oneLine(header.store), '📞 Phone: ' + oneLine(header.phone), '📍 Location: ' + oneLine(header.location),
+    '', '📦 Order Details',
+    ...[...groups].flatMap(([brand, rows]) => ['', `*${brand}*`, ...rows]),
+  ].join('\n')
+}
