@@ -55,3 +55,31 @@ export function formatIqdRate(value: string | number): string {
   const fraction=(match[2]??'').replace(/0+$/,'')
   return '$1 = '+new Intl.NumberFormat('en-US').format(BigInt(match[1]))+(fraction?'.'+fraction:'')+' IQD'
 }
+
+export type FxVersion = { id: string; version: number; exchange_rate_used: string | number; rate_timestamp: string; valid_until: string }
+
+/** The manual rate version in force at a moment: published at or before it and not yet expired. Latest version wins. No fallback to an earlier or later rate. */
+export function rateInForce(versions: FxVersion[], at: string): FxVersion | undefined {
+  const moment = Date.parse(at)
+  if (!Number.isFinite(moment)) return undefined
+  return versions
+    .filter(v => Date.parse(v.rate_timestamp) <= moment && moment < Date.parse(v.valid_until))
+    .sort((a, b) => b.version - a.version)[0]
+}
+
+/** Display only: whole IQD, rounded half up. The USD amount stays the amount due. */
+export function usdToIqd(usd: string | number, exchangeRate: string | number): string {
+  const cents = usdCents(usd)
+  const rate = scaledAmount(exchangeRate, 8)
+  if (cents < 0n || rate <= 0n) throw Error('Use a nonnegative USD amount and a positive rate.')
+  const denominator = 100n * 100000000n
+  const numerator = cents * rate
+  const whole = numerator / denominator + ((numerator % denominator) * 2n >= denominator ? 1n : 0n)
+  return new Intl.NumberFormat('en-US').format(whole)
+}
+
+/** IQD figure for an invoice, using only the rate in force when it was issued. Undefined when none was. */
+export function invoiceIqd(total: string | number, issuedAt: string, versions: FxVersion[]) {
+  const rate = rateInForce(versions, issuedAt)
+  return rate ? { iqd: usdToIqd(total, rate.exchange_rate_used), rate: String(rate.exchange_rate_used) } : undefined
+}
