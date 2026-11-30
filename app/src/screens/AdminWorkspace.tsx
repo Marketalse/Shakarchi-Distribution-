@@ -9,6 +9,7 @@ import {watchAdminRefresh} from '../lib/admin-refresh';
 import {operationalReport} from '../lib/operational-report';
 import {catalogSales} from '../lib/catalog-report';
 import {PAGE_SIZES, pageSlice} from '../lib/catalog-display';
+import {AdminNotifications} from './AdminNotifications';
 import {clientPaymentStatus} from '../lib/invoice-display';
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams, useParams } from 'react-router-dom';
@@ -761,8 +762,7 @@ export function AdminWorkspace({
 <AdminIcon name="refresh" />
 <span>{syncBusy ? 'Syncing' : !online ? 'Offline' : pendingCount ? pendingCount + ' pending' : 'Sync'}</span>
 </button>
-<Link className="admin-notification" to="/admin/collections" aria-label="Open collection follow-ups">
-<AdminIcon name="bell" />{data && <span>{currentReport(data.invoices, data.cash, data.reminders, new Date(clock)).due.length}</span>}</Link>
+<AdminNotifications icon={<AdminIcon name="bell" />} items={data ? currentReport(data.invoices, data.cash, data.reminders, new Date(clock)).due : undefined} />
 <Link className="admin-avatar" to="/admin/settings" aria-label="Owner profile">{initials}</Link>
 </div>
 </header>
