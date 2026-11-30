@@ -367,73 +367,39 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
 }
 
 function SurveyForm({ outletId, visitId }: { outletId: string; visitId: string }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [kind, setKind] = useState('competitor_price')
   const [brandId, setBrandId] = useState('')
   const [productId, setProductId] = useState('')
-  const [price, setPrice] = useState('')
-  const [offer, setOffer] = useState('')
-  const [available, setAvailable] = useState('')
-  const [facings, setFacings] = useState('')
-  const [shelfWidth, setShelfWidth] = useState('')
-  const [photo, setPhoto] = useState<File>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
   const competitors = useRows(async()=>{
     const brands=await fieldTable<{id:string;name:string;is_own:boolean;active:boolean}>(db,'survey_brands')
     const products=await fieldTable<{id:string;brand_id:string;product_line:string;flavour:string}>(db,'solo_competitor_catalog')
     if(brands&&products)return {brands:brands.filter(b=>!b.is_own&&b.active),products}
     return cachedFieldRead(db,'competitor-definitions',async()=>{
       if(!supabase)throw Error('Sync competitor definitions first.')
-      const [b,p]=await Promise.all([supabase.from('survey_brands').select('id,name').eq('is_own',false).eq('active',true),supabase.from('solo_competitor_catalog').select('id,brand_id,product_line,flavour')]);if(b.error||p.error)throw b.error||p.error;return {
-        brands:(b.data??[]).map(item=>({...item,is_own:false,active:true})),products:(p.data??[]) as {id:string;brand_id:string;product_line:string;flavour:string}[]
-      }
+      const [b,p]=await Promise.all([supabase.from('survey_brands').select('id,name').eq('is_own',false).eq('active',true),supabase.from('solo_competitor_catalog').select('id,brand_id,product_line,flavour')]);if(b.error||p.error)throw b.error||p.error;return {brands:b.data,products:p.data}
     })
   },'competitor-definitions')
 
-  const promotion = kind === 'promotion'
-  const product = competitors.data?.products.find(item => item.id === productId)
-  const brandName = competitors.data?.brands.find(item => item.id === brandId)?.name ?? ''
+  const [kind, setKind] = useState('competitor_price')
+  const [photo, setPhoto] = useState<File>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
-  // Template guards, USD only (backend rejects other currencies). Price range is not set yet: owner to confirm.
-  function detailsError() {
-    if (!brandId) return 'Choose a competitor brand.'
-    if (!productId) return 'Choose a competitor product.'
-    return ''
-  }
-  function pricesError() {
-    if (promotion) {
-      if (!offer.trim()) return 'Enter the offer.'
-      if (!photo) return 'Add the offer photo.'
-      return ''
-    }
-    if (!price.trim()) return 'Enter the price in USD.'
-    if (!/^\d+(\.\d{1,2})?$/.test(price.trim())) return 'Price must be a number with at most 2 decimals.'
-    if (Number(price) <= 0) return 'Price must be more than 0.'
-    if (facings && !/^\d+$/.test(facings.trim())) return 'Facings must be a whole number.'
-    return ''
-  }
-  function goNext() {
-    const problem = step === 1 ? detailsError() : pricesError()
-    if (problem) { setError(problem); return }
-    setError('')
-    setStep(step === 1 ? 2 : 3)
-  }
-  function resetForm() {
-    setStep(1); setKind('competitor_price'); setBrandId(''); setProductId(''); setPrice(''); setOffer('')
-    setAvailable(''); setFacings(''); setShelfWidth(''); setPhoto(undefined)
-  }
-
-  async function submit() {
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     if (!supabase || busy) return
+    const form = event.currentTarget
+    const values = new FormData(form)
+    const value = (name: string) => String(values.get(name) ?? '').trim()
+    const promotion = kind === 'promotion'
     const fields = {
       currency: 'USD', outlet_id: outletId, visit_id: visitId, kind, brand_id: brandId, product_id: productId,
-      brand: brandName, model: product?.product_line ?? '',
-      price: promotion ? null : Number(price), offer: promotion ? offer.trim() : null,
-      available: available ? available === 'true' : null,
-      facings: facings.trim() ? Number(facings) : null,
-      shelf_width_cm: shelfWidth.trim() ? Number(shelfWidth) : null,
+      brand: competitors.data?.brands.find(item => item.id === brandId)?.name ?? '',
+      model: competitors.data?.products.find(item => item.id === productId)?.product_line ?? '',
+      price: promotion ? null : Number(value('price')), offer: promotion ? value('offer') : null,
+      available: value('available') ? value('available') === 'true' : null,
+      facings: value('facings') ? Number(value('facings')) : null,
+      shelf_width_cm: value('shelf_width_cm') ? Number(value('shelf_width_cm')) : null,
     }
     setBusy(true)
     setError('')
@@ -442,10 +408,13 @@ function SurveyForm({ outletId, visitId }: { outletId: string; visitId: string }
       const owner=await offlineOwner(db)
       const attachment=promotion?photo:undefined
       const id=crypto.randomUUID()
-      const request={...fields,price:fields.price===null?null:price.trim(),photo_path:attachment?owner+'/'+id:null}
+      const request={...fields,price:fields.price===null?null:value('price'),photo_path:attachment?owner+'/'+id:null}
       await stagePhoto(db,owner,id,request,attachment)
       try{await soloApi(supabase).submitObservation({id,request});setSuccess('Survey uploaded.')}catch{setSuccess('Survey and photo saved on this device. Upload resumes automatically when connected.')}
-      resetForm()
+      form.reset()
+      setKind('competitor_price')
+      setPhoto(undefined)
+      setProductId('')
     } catch (failure) {
       setError(message(failure))
     } finally {
@@ -453,59 +422,38 @@ function SurveyForm({ outletId, visitId }: { outletId: string; visitId: string }
     }
   }
 
-  return <div className="form survey-wizard">
-    <p className="muted">Step {step} of 3 · {step === 1 ? 'Details' : step === 2 ? 'Prices' : 'Review'}</p>
-    {competitors.error && <p className="error" role="alert">{competitors.error}</p>}
-    {competitors.data?.brands.length === 0 && <p className="muted">Add approved competitor definitions in owner tools before surveying.</p>}
 
-    {step === 1 && <section className="form" aria-label="Details">
+  return <form className="form" onSubmit={(e) => void submit(e)}>
+    <fieldset disabled={busy} className="form retail-fields">
+      <label>Availability<select name="available"><option value="">Unknown</option><option value="true">Available</option><option value="false">Unavailable</option></select></label>
+      <label>Facings<input name="facings" type="number" min="0" step="1" /></label>
+      <label>Shelf width · cm<input name="shelf_width_cm" type="number" min="0" step="0.01" /></label>
+
       <label>Survey type<select value={kind} onChange={e => { setKind(e.target.value); setPhoto(undefined) }}>
         <option value="competitor_price">Competitor price</option>
         <option value="new_brand">New brand</option>
         <option value="promotion">Current promotion</option>
       </select></label>
-      <label>Competitor brand<select value={brandId} onChange={e => { setBrandId(e.target.value); setProductId('') }}>
+      <label>Competitor brand<select required value={brandId} onChange={e => { setBrandId(e.target.value); setProductId('') }}>
         <option value="">Choose competitor</option>
         {competitors.data?.brands.map(brand => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
       </select></label>
-      <label>Competitor product<select value={productId} onChange={e => setProductId(e.target.value)}>
+      <label>Competitor product<select required value={productId} onChange={e => setProductId(e.target.value)}>
         <option value="">Choose product</option>
-        {competitors.data?.products.filter(item => item.brand_id === brandId).map(item =>
-          <option key={item.id} value={item.id}>{item.product_line} · {item.flavour}</option>)}
+        {competitors.data?.products.filter(product => product.brand_id === brandId).map(product =>
+          <option key={product.id} value={product.id}>{product.product_line} · {product.flavour}</option>)}
       </select></label>
-      <button type="button" className="primary" onClick={goNext}>Next</button>
-    </section>}
-
-    {step === 2 && <section className="form" aria-label="Prices">
-      {promotion ? <>
-        <label>Offer<input value={offer} maxLength={1000} onChange={e => setOffer(e.target.value)} /></label>
+      {competitors.error && <p className="error" role="alert">{competitors.error}</p>}
+      {competitors.data?.brands.length === 0 && <p className="muted">Add approved competitor definitions in owner tools before surveying.</p>}
+      {kind === 'promotion' ? <>
+        <label>Offer<input name="offer" required maxLength={1000} /></label>
         <label>Offer photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setPhoto(e.target.files?.[0])} /></label>
-      </> : <label>Price in USD<input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /></label>}
-      <label>Availability<select value={available} onChange={e => setAvailable(e.target.value)}>
-        <option value="">Unknown</option><option value="true">Available</option><option value="false">Unavailable</option>
-      </select></label>
-      <label>Facings<input inputMode="numeric" value={facings} onChange={e => setFacings(e.target.value)} /></label>
-      <label>Shelf width · cm<input inputMode="decimal" value={shelfWidth} onChange={e => setShelfWidth(e.target.value)} /></label>
-      <button type="button" onClick={() => { setError(''); setStep(1) }}>Back</button>
-      <button type="button" className="primary" onClick={goNext}>Review</button>
-    </section>}
-
-    {step === 3 && <section className="form" aria-label="Review">
-      <dl>
-        <dt>Survey type</dt><dd>{kind.replace('_', ' ')}</dd>
-        <dt>Competitor</dt><dd>{brandName} · {product?.product_line} · {product?.flavour}</dd>
-        {promotion ? <><dt>Offer</dt><dd>{offer}</dd></> : <><dt>Price</dt><dd>{price} USD</dd></>}
-        <dt>Availability</dt><dd>{available === 'true' ? 'Available' : available === 'false' ? 'Unavailable' : 'Unknown'}</dd>
-        <dt>Facings</dt><dd>{facings || '—'}</dd>
-        <dt>Shelf width</dt><dd>{shelfWidth ? shelfWidth + ' cm' : '—'}</dd>
-      </dl>
-      <button type="button" disabled={busy} onClick={() => { setError(''); setStep(2) }}>Back</button>
-      <button type="button" className="primary" disabled={busy} onClick={() => void submit()}>{busy ? 'Submitting…' : 'Submit survey'}</button>
-    </section>}
-
+      </> : <label>Price in USD<input name="price" type="number" required min="0" step="0.01" /></label>}
+      <button className="primary">{busy ? 'Submitting…' : 'Submit survey'}</button>
+    </fieldset>
     {error && <p className="error" role="alert">{error}</p>}
     {success && <p className="ok-text" role="status">{success}</p>}
-  </div>
+  </form>
 }
 
 export function Dashboard({ version = 0 }: { version?: number }) {
