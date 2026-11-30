@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {operationalReport,reportingWindow,inReportingWindow} from './operational-report'
+import {operationalReport,reportingWindow,inReportingWindow,invoiceSummary} from './operational-report'
 const at=new Date('2026-11-22T10:00:00Z'),clients=[{id:'one',retail_name:'One'},{id:'two',retail_name:'Two'}]
 it('counts one shared order/survey stop once and uses completion date for distinct stores',()=>{
  const data={clients,visits:[{id:'v1',outlet_id:'one',checked_in_at:'2026-11-21T20:55:00Z',checked_out_at:'2026-11-21T21:10:00Z'},{id:'v2',outlet_id:'one',checked_in_at:'2026-11-21T22:00:00Z',checked_out_at:'2026-11-21T22:10:00Z'},{id:'v3',outlet_id:'two',checked_in_at:'2026-11-21T19:00:00Z',checked_out_at:null}],runs:[{id:'run',outlet_id:'one',created_at:'2026-11-21T21:10:00Z',answers:{zero:0,no:false}}],observations:[{id:'obs',outlet_id:'one',created_at:'2026-11-21T21:11:00Z'}]}
@@ -21,4 +21,12 @@ it('distinguishes unavailable data from a real empty set and fails duplicate or 
 it('keeps recorded/sync-time cohorts explicit rather than backdating offline arrivals',()=>{
  const data={clients,visits:[{id:'later-sync',outlet_id:'one',checked_in_at:'2026-11-22T00:00:00Z',checked_out_at:'2026-11-22T00:05:00Z'}],runs:[],observations:[]}
  expect(operationalReport(data,'today',new Date('2026-11-21T10:00:00Z')).completed).toBe(0);expect(operationalReport(data,'today',at).completed).toBe(1)
+})
+
+it('sums invoices issued in the period and counts only those still unpaid',()=>{
+ const rows=[{created_at:'2026-11-22T08:00:00Z',total:'100.00',outstanding:'40.00'},{created_at:'2026-11-22T09:00:00Z',total:'50.50',outstanding:'0.00'},{created_at:'2026-11-10T09:00:00Z',total:'75.00',outstanding:'75.00'}]
+ const today=invoiceSummary(rows,'today',at);expect(today).toEqual({count:2,amount:'150.50',unpaid:1})
+ const month=invoiceSummary(rows,'month',at);expect(month).toEqual({count:3,amount:'225.50',unpaid:2})
+ expect(invoiceSummary([],'week',at)).toEqual({count:0,amount:'0.00',unpaid:0})
+ expect(()=>invoiceSummary([{created_at:'bad',total:'1',outstanding:'0'}],'today',at)).toThrow('Invalid recorded timestamp')
 })

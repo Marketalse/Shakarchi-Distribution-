@@ -1,4 +1,5 @@
 import { baghdadDay } from './reporting'
+import { sumUsd, usdCents } from './money'
 
 export type ReportingPeriod = 'today' | 'week' | 'month' | 'all'
 export type RecordedVisit = {
@@ -81,5 +82,20 @@ export function operationalReport(
     forms: runs.length,
     observations: observations.length,
     activity: activity.slice(0, 10),
+  }
+}
+
+/** Invoice amount and unpaid count for invoices issued in the period, from the saved invoice snapshot. */
+export function invoiceSummary(
+  rows: { created_at: string; total: string | number; outstanding: string | number }[],
+  period: ReportingPeriod,
+  at: Date,
+) {
+  const range = reportingWindow(period, at)
+  const inRange = rows.filter(row => inReportingWindow(row.created_at, range))
+  return {
+    count: inRange.length,
+    amount: sumUsd(inRange.map(row => row.total)),
+    unpaid: inRange.filter(row => usdCents(row.outstanding) > 0n).length,
   }
 }

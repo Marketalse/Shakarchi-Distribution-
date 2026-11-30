@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import type {LocalDb} from './db'
 import {offlineOwner,cachedFieldRead} from './offline'
 import {clientDebt,type ClientBalance} from './invoice-display'
-import {usdCents} from './money'
+import {usdCents,usdAmount} from './money'
 import {baghdadDay} from './reporting'
 import type {RecordedVisit} from './operational-report'
 
@@ -12,6 +12,13 @@ export function visitPayments(rows:VisitInvoice[],outletId:string,at:Date){
  const debt=clientDebt(rows,outletId,baghdadDay(at))
  const pending=rows.filter(r=>r.outlet_id===outletId&&usdCents(r.outstanding)>0n).sort((a,b)=>(a.due_date??'9999').localeCompare(b.due_date??'9999')||a.invoice_no-b.invoice_no)
  return {...debt,pending}
+}
+/** Per-customer totals from the saved invoice snapshot. Collected is total minus outstanding. */
+export function visitSales(rows:VisitInvoice[],outletId:string){
+ if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Duplicate invoice rows. Refresh before relying on these totals.')
+ const own=rows.filter(r=>r.outlet_id===outletId)
+ const total=own.reduce((sum,r)=>sum+usdCents(r.total),0n),open=own.reduce((sum,r)=>sum+usdCents(r.outstanding),0n)
+ return {invoices:own.length,sales:usdAmount(total),collected:usdAmount(total-open)}
 }
 export function lastCompletedVisit(rows:RecordedVisit[],outletId:string){
  const visits=rows.filter(r=>r.outlet_id===outletId)
