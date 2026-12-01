@@ -1,0 +1,12 @@
+/* Back button: the owner's supplied round button (dark circle, arrow, expands on hover to show its label),
+   in the app palette: ink circle, lime ring and hover. The supplied arrow points up, so it is turned to point left. */
+.back-btn { position:relative; width:46px; height:46px; padding:0; border:0; border-radius:50%; background:var(--ink); box-shadow:0 0 0 4px rgba(200,240,74,.35); display:flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; transition:width .3s,border-radius .3s,background-color .3s; }
+.back-btn svg { width:12px; transform:rotate(-90deg); transition:opacity .2s; }
+.back-btn path { fill:#fff; }
+.back-btn::before { content:attr(data-label); position:absolute; bottom:-20px; color:var(--ink); font-size:0; font-weight:500; white-space:nowrap; }
+@media (hover:hover) {
+  .back-btn:hover { width:176px; border-radius:50px; background:var(--lime); }
+  .back-btn:hover svg { opacity:0; }
+  .back-btn:hover::before { font-size:13px; bottom:unset; }
+}
+.back-btn:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(46,125,239,.4); }
