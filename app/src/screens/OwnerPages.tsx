@@ -10,7 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { MobileIcon } from './MobileIcon'
 import { dispatchNote, invoiceItem, invoiceQuantity, invoiceUnit, invoiceSellingPrice, type ProductSnapshot } from '../lib/invoice-display'
 import '../invoice.css'
-import { formatUsd, formatIqdRate, invoiceIqd, type FxVersion } from '../lib/money'
+import { formatUsd, formatIqdRate, invoiceIqd, usdToIqd, type FxVersion } from '../lib/money'
 import { supabase } from '../lib/supabase'
 
 type Invoice = {
@@ -40,6 +40,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
   const [rates, setRates] = useState<FxVersion[]>()
   useEffect(() => { const sub = liveQuery(() => fieldTable<FxVersion>(db, 'fx_rate_versions')).subscribe({ next: setRates, error: () => setRates(undefined) }); return () => sub.unsubscribe() }, [])
   const iqd = selected && rates ? invoiceIqd(selected.total, selected.created_at, rates) : undefined
+  const remainingIqd = (() => { try { return iqd && selected ? usdToIqd(selected.outstanding, iqd.rate) : undefined } catch { return undefined } })()
   const lines=lineState?.id===selected?.id ? lineState?.rows : undefined
   const lineError=lineState?.id===selected?.id ? lineState?.error : undefined
   const logo=import.meta.env.VITE_COMPANY_LOGO_URL as string | undefined
@@ -134,10 +135,12 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
         <div className="invoice-recipient"><small className="muted">Bill to</small><h3>{selected.recipient_snapshot?.name || (lineState?.id===selected.id && lineState.clientName) || 'Client name unavailable'}</h3><p className="muted">{day(selected.created_at)}</p></div>
         {!lines ? lineError ? <p>Invoice items could not be loaded.</p> : <p role="status">Loading invoice…</p> : <table className="invoice-items"><caption className="sr-only">Receipt item details in USD</caption><thead><tr><th>Item</th><th>Brand · type</th><th>Unit price · USD</th><th>Qty</th><th>Amount · USD</th></tr></thead><tbody>{lines.map(line=>{const item=invoiceItem(line.product_snapshot);return <tr key={line.id}><td data-label="Item">{item.name}</td><td data-label="Brand · type">{[item.brand,item.mode].filter(Boolean).join(' · ')||'—'}</td><td data-label="Unit price · USD">{money(invoiceSellingPrice(line.product_snapshot,line.unit_price))}{invoiceUnit(line.product_snapshot)}</td><td data-label="Qty">{invoiceQuantity(line.product_snapshot,line.quantity)}</td><td data-label="Amount · USD">{money(line.line_total)}</td></tr>})}</tbody></table>}
         <div className="invoice-totals" aria-label="Invoice amounts">
-          <div className="invoice-amount-line"><span>Requested amount</span><strong>{money(selected.total)}{iqd && <em className="invoice-iqd-inline">≈ {iqd.iqd} IQD</em>}</strong></div>
+          <div className="invoice-amount-line"><span>Total Order :</span><strong>{money(selected.total)}</strong></div>
+          {iqd && <div className="invoice-amount-line invoice-iqd"><span>Total IQD :</span><strong>{iqd.iqd} IQD</strong></div>}
           <p className="muted invoice-iqd-note">{!rates ? 'IQD equivalent not loaded on this phone yet. Sync to load exchange rates.' : iqd ? `At ${formatIqdRate(iqd.rate)}${iqd.latest ? `, the latest rate (none was recorded for ${day(selected.created_at)})` : `, the rate in force on ${day(selected.created_at)}`}. Indicative only; the USD amount is the amount due.` : 'No exchange rate was recorded for this invoice date, so no IQD figure is shown.'}</p>
           <div className="invoice-amount-line"><span>Collected to date</span><strong>{money(selected.collected)}</strong></div>
-          <div className="invoice-amount-line invoice-remaining"><span>Remaining debt</span><strong>{money(selected.outstanding)}</strong></div>
+          <div className="invoice-amount-line invoice-remaining"><span>Remaining Debt :</span><strong>{money(selected.outstanding)}</strong></div>
+          {remainingIqd && <div className="invoice-amount-line invoice-iqd"><span>Remaining IQD :</span><strong>{remainingIqd} IQD</strong></div>}
         </div>
       </section>
       <div className="invoice-share-row"><InvoicePdfActions invoiceId={selected.id} compact/><button type="button" onClick={() => void share()}>Share text summary</button></div>

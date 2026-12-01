@@ -23,4 +23,4 @@
  .invoice-receipt .invoice-items td:first-child { font-size:14px; }
 }
 
-.invoice-iqd-inline { margin-left:10px; font-style:italic; font-weight:300; color:#6b7385; }
+.invoice-iqd span, .invoice-iqd strong { font-style:italic; font-weight:300; color:#6b7385; }

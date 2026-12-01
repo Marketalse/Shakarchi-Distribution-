@@ -1,4 +1,4 @@
-import {formatUsd} from './money'
+import {formatUsd,usdToIqd} from './money'
 import {invoiceItem,type ProductSnapshot} from './invoice-display'
 export type PdfInvoice={id:string;invoice_no:number;outlet_id?:string;total:string;collected:string;outstanding:string;payment_status:string;created_at:string;recipient_snapshot:{name?:string}|null}
 /** Indicative IQD figure at the rate in force on the invoice date; omitted when no rate was in force. */
@@ -42,9 +42,16 @@ export async function invoicePdf(invoice:PdfInvoice,lines:PdfLine[],iqd?:PdfIqd,
   y+=34
  }
  ensure(420);rule(y-10);text('TTL',60,y+24,100,24,true);right(String(lines.reduce((sum,line)=>sum+linePacks(line),0)),150,y+24,24,true);right(formatUsd(invoice.total),1180,y+24,24,true)
- if(iqd){ctx.font=`600 24px ${family}`;const w=ctx.measureText(formatUsd(invoice.total)).width;ctx.font=`italic 300 22px ${family}`;ctx.fillStyle='#6b7385';ctx.direction='ltr';ctx.textAlign='right';ctx.fillText(`≈ ${iqd.iqd} IQD`,1180-w-28,y+24)}
  rule(y+40);y+=84
- for(const [label,amount]of [['Collected Amount',invoice.collected],['Credit',invoice.outstanding],...(clientBalance===undefined?[]:[['Client Balance',clientBalance]])]){text(label,60,y,300,22);right(formatUsd(amount),480,y,22);ctx.fillStyle='#1d2a44';ctx.fillRect(290,y+10,190,1);y+=44}
+ /** Label : value rows; IQD rows are light italic and appear only when a rate is on file. */
+ const row=(label:string,value:string,iqdRow=false)=>{ctx.font=`${iqdRow?'italic 300':'400'} 22px ${family}`;ctx.fillStyle=iqdRow?'#6b7385':'#1d2a44';ctx.direction='ltr';ctx.textAlign='left';ctx.fillText(label,60,y);ctx.textAlign='right';ctx.fillText(value,560,y);ctx.fillStyle='#1d2a44';ctx.fillRect(330,y+10,230,1);y+=44}
+ let remainingIqd:string|undefined;try{remainingIqd=iqd&&usdToIqd(invoice.outstanding,iqd.rate)}catch{/* shown only when computable */}
+ row('Total Order :',formatUsd(invoice.total))
+ if(iqd)row('Total IQD :',`${iqd.iqd} IQD`,true)
+ row('Collected Amount :',formatUsd(invoice.collected))
+ row('Remaining Debt :',formatUsd(invoice.outstanding))
+ if(remainingIqd)row('Remaining IQD :',`${remainingIqd} IQD`,true)
+ if(clientBalance!==undefined)row('Client Balance :',formatUsd(clientBalance))
  y+=40;ctx.font=`600 24px ${family}`;ctx.fillStyle='#1d2a44';ctx.textAlign='center';ctx.fillText('Thank you for your business',620,y)
  finish();return new File([pdf.output('blob')],`Invoice-${String(invoice.invoice_no).replace(/[^0-9A-Za-z-]/g,'')}.pdf`,{type:'application/pdf'})
 }
