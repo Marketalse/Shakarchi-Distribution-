@@ -1,3 +1,4 @@
+import { BackButton } from './BackButton'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { liveQuery } from 'dexie'
@@ -106,7 +107,7 @@ export function CollectPayment({ onSaved }: { onSaved: () => void }) {
   const back = '/orders?invoice=' + invoiceId
   const remaining = invoice ? Number(invoice.outstanding) : 0
   return <main className="collect-payment">
-    <button type="button" className="link" onClick={() => navigate(-1)}>← Back</button>
+    <div className="detail-heading"><BackButton label="Back to invoice" onClick={() => navigate(back)} /></div>
     <h1>Record payment</h1>
     {loadError && <p className="error" role="alert">{loadError}</p>}
     {invoice && <section className="card">
