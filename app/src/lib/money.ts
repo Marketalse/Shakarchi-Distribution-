@@ -67,6 +67,15 @@ export function rateInForce(versions: FxVersion[], at: string): FxVersion | unde
     .sort((a, b) => b.version - a.version)[0]
 }
 
+/** The wording for a stale manual rate, or nothing when the newest rate is still valid or none exists (USD-only is allowed). Display only. */
+export function rateExpiryNotice(versions: FxVersion[], at: Date): string | undefined {
+  const latest = [...versions].sort((a, b) => b.version - a.version)[0]
+  const expiry = latest ? Date.parse(latest.valid_until) : NaN
+  if (!Number.isFinite(expiry) || expiry > at.getTime()) return undefined
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baghdad', dateStyle: 'medium' }).format(new Date(expiry))
+  return `The exchange rate expired on ${day}. Update it before taking local-currency payments.`
+}
+
 /** Display only: whole IQD, rounded half up. The USD amount stays the amount due. */
 export function usdToIqd(usd: string | number, exchangeRate: string | number): string {
   const cents = usdCents(usd)
