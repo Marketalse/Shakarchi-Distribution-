@@ -349,3 +349,9 @@
 .mobile-shell .catalog-cards.list .sku-row .stepper-area { grid-column:1 / -1; grid-row:2; justify-self:stretch; align-self:auto; max-width:none; width:100%; text-align:center; }
 .mobile-shell .catalog-cards.list .sku-row .stepper { display:flex; width:100%; justify-content:space-between; align-items:center; }
 .mobile-shell .catalog-cards.list .sku-row .stepper output { flex:1; min-width:0; max-width:none; text-align:center; }
+
+/* Existing client balance: two full-width rows (label left, amount right) so amounts never wrap */
+.mobile-shell .order-prior-balance .metrics { grid-template-columns:1fr; gap:8px; }
+.mobile-shell .order-prior-balance .metrics>div { align-items:center; padding:14px 16px; }
+.mobile-shell .order-prior-balance .metrics dt { flex:1; min-width:0; font-size:12px; }
+.mobile-shell .order-prior-balance .metrics dd { margin:0; flex:none; white-space:nowrap; overflow-wrap:normal; text-align:right; }
