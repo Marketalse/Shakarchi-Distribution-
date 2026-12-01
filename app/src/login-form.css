@@ -14,3 +14,4 @@
 .mobile-shell .login-layout .form .submit:disabled { opacity:.6; }
 .mobile-shell .login-layout .form .link { min-height:34px; margin:0; }
 .mobile-shell .login-layout .account-trust { margin:4px 0 0; }
+.mobile-shell .login-layout .input-container input::placeholder { font-weight:300; color:#9CA3AF; opacity:1; }

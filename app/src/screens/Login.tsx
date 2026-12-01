@@ -71,7 +71,7 @@ export function Login({landing='/dashboard'}:{landing?:string|null}={}) {
   return (
     <main className="login-layout">
       <section className="login-hero">{landing===null&&<span className="login-brand">Shakarchi</span>}<h1>Your business,<br />in good hands.</h1><p>A little clarity. A lot of possibility.</p>{landing===null?<img src="/mobile-assets/file.webp" alt="" width="112" height="112"/>:<LoginAnimation/>}</section>
-      <section className="auth-sheet">{landing !== null ? <p className="form-title">Sign in to your account</p> : <><h2>Welcome back</h2><p className="muted">Sign in to your owner account.</p></>}
+      <section className="auth-sheet">{landing !== null ? <p className="form-title">Hello there, welcome back</p> : <><h2>Welcome back</h2><p className="muted">Sign in to your owner account.</p></>}
       {!supabase && <p className="error">{t.notConnected}</p>}
       <form onSubmit={signIn} className="form">
         {landing !== null ? <>
