@@ -13,7 +13,6 @@ import { MobileIcon } from './screens/MobileIcon'
 import { MobileOverview } from './screens/MobileOverview'
 import { RateUpdate } from './screens/RateUpdate'
 import './mobile.css'
-import './nav-icons.css'
 import { NewPassword } from './screens/NewPassword'
 
 import { FieldAccount } from './screens/FieldAccount'
