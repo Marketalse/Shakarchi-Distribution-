@@ -194,11 +194,12 @@
 
 /* Visit preparation: read-only context above existing capture workflows. */
 .mobile-shell .visit-workspace { display:grid; gap:16px; min-width:0; }
-.mobile-shell .visit-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-.mobile-shell .visit-metric { display:flex; flex-direction:column; gap:4px; padding:14px 12px; background:white; border-radius:16px; min-width:0; }
-.mobile-shell .visit-metric>span { color:#647082; font-size:11px; }
-.mobile-shell .visit-metric>strong { font-size:18px; letter-spacing:-.3px; overflow-wrap:anywhere; }
-.mobile-shell .visit-metric>small { color:#647082; font-size:10px; }
+.mobile-shell .visit-metrics { display:grid; grid-template-columns:1fr; gap:8px; }
+/* One row per figure: label and note on the left, the amount on the right and never broken across lines */
+.mobile-shell .visit-metric { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"label amount" "note amount"; column-gap:12px; row-gap:2px; align-items:center; padding:14px 16px; background:white; border-radius:16px; min-width:0; }
+.mobile-shell .visit-metric>span { grid-area:label; color:#647082; font-size:12px; }
+.mobile-shell .visit-metric>strong { grid-area:amount; font-size:20px; letter-spacing:-.3px; white-space:nowrap; overflow-wrap:normal; text-align:right; }
+.mobile-shell .visit-metric>small { grid-area:note; color:#647082; font-size:11px; }
 .mobile-shell .visit-readiness { display:grid; gap:12px; }
 .mobile-shell .visit-readiness .muted { font-size:11px; }
 .mobile-shell .visit-local-status { font-size:13px; }
