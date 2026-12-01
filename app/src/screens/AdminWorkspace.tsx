@@ -11,6 +11,7 @@ import {catalogSales} from '../lib/catalog-report';
 import {PAGE_SIZES, pageSlice, activeSwitchRequest} from '../lib/catalog-display';
 import {operation, soloApi} from '../lib/solo-api';
 import {AdminNotifications} from './AdminNotifications';
+import {discardRejectedCommand, DISCARDABLE_EXCLUDES, type PendingCommand} from '../lib/commands';
 import {clientPaymentStatus} from '../lib/invoice-display';
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams, useParams } from 'react-router-dom';
@@ -362,6 +363,27 @@ function InvoiceRegister() {
 <InvoiceTable rows={[...shown].sort((a, b) => b.created_at.localeCompare(a.created_at))} />
 </Panel>
 </>;
+}
+const REQUEST_NAMES: Record<string, string> = { post_solo_collection: 'Collection, refund or correction', issue_solo_invoice: 'Invoice', issue_solo_invoice_v2: 'Invoice', update_solo_product_v2: 'Product update', import_solo_data_v2: 'Bulk import', import_solo_data: 'Bulk import', reschedule_solo_reminder: 'Reminder change', set_solo_service_area: 'Service area change' };
+/** Requests the server refused stay in the queue and keep the sync warning up. Discarding clears them; nothing was written on the server. */
+function RejectedRequests({ userId, onDiscarded }: { userId: string; onDiscarded: () => void }) {
+  const [items, setItems] = useState<PendingCommand[]>([]);
+  const [failure, setFailure] = useState('');
+  useEffect(() => {
+    const subscription = liveQuery(() => db.commands.where('owner_id').equals(userId).filter(c => Boolean(c.rejected) && !DISCARDABLE_EXCLUDES.includes(c.rpc)).toArray())
+      .subscribe({ next: setItems, error: e => setFailure(fail(e)) });
+    return () => subscription.unsubscribe();
+  }, [userId]);
+  async function discard(item: PendingCommand) {
+    if (!window.confirm('Discard this refused request? Nothing was saved on the server. A copy stays on this device.')) return;
+    try { await discardRejectedCommand(db, userId, item.id); setFailure(''); onDiscarded(); } catch (e) { setFailure(fail(e)); }
+  }
+  if (!items.length && !failure) return null;
+  return <section className="admin-rejected" aria-label="Refused requests">
+    {items.length > 0 && <><h2>Refused requests</h2><p className="admin-subtle">The server refused these, so nothing was saved. They block syncing until discarded. Redo the action if it is still needed.</p>
+    <ul>{items.map(item => <li key={item.id}><span><strong>{REQUEST_NAMES[item.rpc] ?? item.rpc}</strong> · {formatAdminDate(item.queued_at)}<small>{item.last_error ?? 'Refused by the server.'}</small></span><button type="button" className="admin-secondary" onClick={() => void discard(item)}>Discard</button></li>)}</ul></>}
+    {failure && <p role="alert" className="error">{failure}</p>}
+  </section>;
 }
 function Collections() {
   const {
@@ -773,7 +795,7 @@ export function AdminWorkspace({
 <p>{heading[1]}</p>
 </div>{location.pathname === '/admin/clients' && <Link className="admin-primary" to="/admin/clients/new">+ New client</Link>}{segment === 'orders' && <Link className="admin-secondary" to="/admin/clients">Choose client for a new order →</Link>}</div>
    {syncError && <p role="alert" className="error">Sync paused: {syncError}. Pending records are retained.</p>}{error && <div className="admin-error" role="alert">Could not refresh admin data: {error} <button onClick={refresh}>Retry</button>{data && <small>Showing the last successful load from {date(data.loadedAt)}.</small>}</div>}
-   {!data ? loading ? <p role="status">Loading your workspace…</p> : null : <WorkspaceContext.Provider value={{
+   <RejectedRequests userId={userId} onDiscarded={() => void sync()} />{!data ? loading ? <p role="status">Loading your workspace…</p> : null : <WorkspaceContext.Provider value={{
         data,
         userId,
         refresh,

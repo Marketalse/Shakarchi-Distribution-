@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LocalDb } from './db'
-import { flushCommands, sendCommand } from './commands'
+import { discardRejectedCommand, flushCommands, sendCommand } from './commands'
 
 const databases: LocalDb[] = []
 const create = () => { const db = new LocalDb('commands-' + crypto.randomUUID()); databases.push(db); return db }
@@ -41,4 +41,32 @@ it('serializes competing tabs before freezing an operation payload',async()=>{
  await new Promise(r=>setTimeout(r,10));
  await expect(sendCommand(other,'owner','issue_solo_invoice_v2',operation,{quantity:1},async()=>null)).rejects.toThrow('different details');
  release();await expect(first).rejects.toThrow('lost');expect((await db.commands.get(operation))?.request).toEqual({quantity:0.5});other.close();
+})
+
+describe('discarding a refused request', () => {
+  const refuse = (db: LocalDb, rpc = 'post_solo_collection') => { const id = crypto.randomUUID(); return sendCommand(db, 'owner', rpc, id, { kind: 'refund' }, async () => { throw Object.assign(Error('Reason required'), { code: '22023' }) }).catch(() => id) }
+  it('removes a server-refused request, keeps a copy, and lets the next sync run', async () => {
+    const db = create(), id = await refuse(db)
+    await discardRejectedCommand(db, 'owner', id)
+    expect(await db.commands.count()).toBe(0)
+    const kept = await db.local_meta.get('discarded-command:owner:' + id)
+    expect(JSON.parse(kept!.value).command.last_error).toBe('Reason required')
+    await expect(flushCommands(db, 'owner', async () => { throw Error('nothing to send') })).resolves.toBeUndefined()
+  })
+  it('refuses a request that is only waiting, another owner request, or an exchange-rate request', async () => {
+    const db = create(), waiting = crypto.randomUUID()
+    await sendCommand(db, 'owner', 'post_solo_collection', waiting, {}, async () => { throw Error('offline') }).catch(() => {})
+    await expect(discardRejectedCommand(db, 'owner', waiting)).rejects.toThrow('refused')
+    const refused = await refuse(db)
+    await expect(discardRejectedCommand(db, 'other', refused)).rejects.toThrow('no longer')
+    const rate = await refuse(db, 'publish_solo_fx_rate')
+    await expect(discardRejectedCommand(db, 'owner', rate)).rejects.toThrow('exchange-rate')
+    expect(await db.commands.count()).toBe(3)
+  })
+  it('refuses when the server already answered that request', async () => {
+    const db = create(), id = await refuse(db)
+    await db.local_meta.put({ key: 'command-result:' + id, value: '{}' })
+    await expect(discardRejectedCommand(db, 'owner', id)).rejects.toThrow('already answered')
+    expect(await db.commands.count()).toBe(1)
+  })
 })

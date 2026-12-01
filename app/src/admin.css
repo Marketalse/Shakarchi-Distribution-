@@ -929,3 +929,9 @@ button.admin-notification{background:none;border:0;padding:0;cursor:pointer;font
 .admin-content button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .admin-content button:disabled{opacity:.55;cursor:progress}
 @media (prefers-reduced-motion:reduce){.admin-content button{transition:none}}
+
+.admin-rejected{background:#fff4d6;border-radius:14px;padding:14px 16px;margin:0 0 16px}
+.admin-rejected h2{font-size:14px;margin:0 0 4px}
+.admin-rejected ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.admin-rejected li{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.admin-rejected small{display:block;color:var(--muted);font-size:11px}
