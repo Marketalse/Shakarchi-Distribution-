@@ -19,7 +19,7 @@ import { liveQuery } from 'dexie';
 import { supabase } from '../lib/supabase';
 import { db } from '../lib/db';
 import { adminInvoiceLabel, formatAdminDate, adminSummary, loadAdminData, percentOf, type AdminData, type AdminInvoice, type AdminPeriod } from '../lib/admin-data';
-import { formatUsd, formatUsdSummary, sumUsd, usdCents } from '../lib/money';
+import { formatUsd, sumUsd, usdCents } from '../lib/money';
 import { currentReport } from '../lib/reporting';
 import { AdminClients } from './AdminClients';
 import { NewOutlet } from './NewOutlet';
@@ -217,8 +217,8 @@ function Overview() {
   return <>
   <FieldOperations />
   <div className="admin-metrics four">
-<Metric label="Invoiced sales · USD" value={<span title={formatUsd(summary.sales)}>{formatUsdSummary(summary.sales)}</span>} detail={summary.invoiceCount + ' invoices · ' + periodLabel} />
-<Metric label="Net cash · USD" value={<span title={formatUsd(summary.cash)}>{formatUsdSummary(summary.cash)}</span>} detail={periodLabel + ' · refunds included'} />
+<Metric label="Invoiced sales · USD" value={formatUsd(summary.sales)} detail={summary.invoiceCount + ' invoices · ' + periodLabel} />
+<Metric label="Net cash · USD" value={formatUsd(summary.cash)} detail={periodLabel + ' · refunds included'} />
 <Metric label="Outstanding · USD" value={formatUsd(summary.report.outstanding)} detail="Current balance · all invoices" />
 <Metric label="Active clients" value={summary.activeClients} detail="Current retail network" />
 </div>
