@@ -24,7 +24,7 @@ export function ServiceAreas({embedded=false}:{embedded?:boolean}={}){
  return <Wrap>{!embedded&&<><Link to="/admin">Admin hub</Link><h1>Service areas</h1></>}<p className="muted">Controls new client choices. Saved client locations stay unchanged.</p>
   {!configured && <p role="status">Database setup pending. The initial three choices remain available for capture.</p>}
   {error && <p className="muted">{error}</p>}
-  <ul className="list">{areas.map(area=><li key={area.id}><span>{area.label}</span><button role="switch" className="area-switch" aria-checked={area.active} aria-label={area.label+' active'} disabled={busy || !configured} onClick={()=>void toggle(area)}><i className="area-switch-track" aria-hidden="true"/>{area.active?'On':'Off'}</button></li>)}</ul>
+  <ul className="list">{areas.map(area=><li key={area.id}><span>{area.label}</span><button role="switch" className="area-switch" aria-checked={area.active} aria-label={area.label+' active'} disabled={busy || !configured} onClick={()=>void toggle(area)}></button></li>)}</ul>
   {failure && <p role="alert" className="error">{failure}</p>}{notice && <p role="status">{notice}</p>}
  </Wrap>
 }
