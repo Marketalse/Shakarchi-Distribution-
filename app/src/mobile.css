@@ -355,3 +355,5 @@
 .mobile-shell .order-prior-balance .metrics>div { align-items:center; padding:14px 16px; }
 .mobile-shell .order-prior-balance .metrics dt { flex:1; min-width:0; font-size:12px; }
 .mobile-shell .order-prior-balance .metrics dd { margin:0; flex:none; white-space:nowrap; overflow-wrap:normal; text-align:right; }
+/* Route icon on the dark map button: the artwork is black on transparent, so flip it to white */
+.mobile-shell .compact-map .route-pins { width:26px; height:26px; filter:invert(1); display:block; }
