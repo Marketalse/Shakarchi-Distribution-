@@ -343,3 +343,9 @@
 
 .mobile-shell .rate-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:12px 14px; border-radius:14px; background:#fff4d6; color:#5b4300; font-size:13px; }
 .mobile-shell .rate-banner a { font-weight:600; color:inherit; text-decoration:underline; min-height:44px; display:inline-flex; align-items:center; }
+
+/* Order list: the quantity stepper gets its own full-width line under the photo and name */
+.mobile-shell .catalog-cards.list .sku-row .product-photo { grid-row:1; align-self:start; }
+.mobile-shell .catalog-cards.list .sku-row .stepper-area { grid-column:1 / -1; grid-row:2; justify-self:stretch; align-self:auto; max-width:none; width:100%; text-align:center; }
+.mobile-shell .catalog-cards.list .sku-row .stepper { display:flex; width:100%; justify-content:space-between; align-items:center; }
+.mobile-shell .catalog-cards.list .sku-row .stepper output { flex:1; min-width:0; max-width:none; text-align:center; }
