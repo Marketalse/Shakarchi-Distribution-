@@ -1,5 +1,5 @@
 import {InvoicePdfActions} from './InvoicePdfActions'
-import {clientDebt} from '../lib/invoice-display'
+import {clientDebt, dispatchNote} from '../lib/invoice-display'
 import {catalogMode} from '../lib/catalog-display'
 import {ProductImage} from './ProductImage'
 import {VisitWorkspace} from './VisitWorkspace'
@@ -134,7 +134,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {['Order','Survey'].includes(tab) && visitBusy && <p role="status">Loading visit…</p>}
       {['Order','Survey'].includes(tab) && visitError && <p className="error" role="alert">{visitError}</p>}
-      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onSurvey={()=>setTab('Survey forms')} />}
+      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} retail={retail} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onSurvey={()=>setTab('Survey forms')} />}
       {tab === 'Survey' && visitId && !visitBusy && !visitError && <SurveyForm key={outletId} outletId={outletId} visitId={visitId} />}
       {['Order','Survey'].includes(tab) && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
     </main>
@@ -166,7 +166,7 @@ function ClientInvoiceHistory({outletId,revision}:{outletId:string;revision:numb
   return <section className="card journey-card"><h2>Customer Journey</h2><p className="muted">Recent invoices</p>{error?<p role="alert">{error}</p>:!data?<p role="status">Loading invoices…</p>:!data.length?<p>No invoices yet.</p>:<table className="invoice-summary"><thead><tr><th>Invoice date</th><th>Invoice amount</th></tr></thead><tbody>{[...data].sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(row=><tr key={row.id}><td>{new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',dateStyle:'medium'}).format(new Date(row.created_at))}</td><td><Link to={'/orders?invoice='+row.id} aria-label={'Open invoice details for '+new Date(row.created_at).toLocaleDateString('en-GB')}>{money(row.total)}</Link></td></tr>)}</tbody></table>}</section>
 }
 
-export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVersion }: { outletId: string; visitId: string; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
+export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVersion,retail }: { retail?: Outlet; outletId: string; visitId: string; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
   const [revision, setRevision] = useState(0)
   const catalog = useRows(()=>fieldCatalog(db,supabase),`${revision}:${cacheVersion}`,'catalog')
   const priorBalance = useRows(()=>visitRows<Balance>(db,supabase,ownerId,outletId,'solo_invoice_balances','id,invoice_no,outlet_id,total,collected,outstanding,overpayment,due_date,payment_status,recipient_snapshot'),`prior-balance:${outletId}:${cacheVersion}:${revision}`,'prior-balance:'+ownerId+':'+outletId)
@@ -177,6 +177,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
   const [search,setSearch]=useState('')
   const [showFilters,setShowFilters]=useState(false)
   const [reviewing, setReviewing] = useState(false)
+  const [dispatchMsg, setDispatchMsg] = useState('')
   const [savedInvoice, setSavedInvoice] = useState('')
   const [lines, setLines] = useState<Record<string, number>>({})
   const [terms, setTerms] = useState('0')
@@ -282,6 +283,29 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
     </section></form>
   }
 
+  /** Read-only: share or copy the warehouse dispatch note for this cart. Saves nothing and creates no invoice. */
+  async function shareDispatch() {
+    setDispatchMsg('')
+    if (!retail) return
+    const hasPoint = Number.isFinite(retail.lat) && Number.isFinite(retail.lng)
+    const text = dispatchNote(
+      {
+        store: retail.retail_name,
+        phone: retail.owner_phone || retail.shop_phone || '—',
+        location: hasPoint ? `https://www.google.com/maps?q=${retail.lat},${retail.lng}` : [retail.area, retail.province].filter(Boolean).join(', ') || '—',
+      },
+      selected.map(item => ({
+        quantity: lines[item.id] * 2,
+        product_snapshot: { brand: brandOf(item), name: skuOf(item), product_line: item.product_line, contract_version: 2, base_uom: 'half_pack', packs_per_box: item.packs_per_box },
+      })),
+    )
+    try {
+      if (navigator.share) await navigator.share({ text })
+      else { await navigator.clipboard.writeText(text); setDispatchMsg('Dispatch note copied.') }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setDispatchMsg('Could not share the dispatch note: ' + message(e))
+    }
+  }
   return <form className="form" onSubmit={(e) => void submit(e)}>
     <div className="order-screen-actions"><button type="button" className="link" onClick={()=>{void draftWrites.current.then(onSurvey).catch(e=>setError('Draft save failed: '+message(e)))}}><MobileIcon name="check" size={18}/>Start survey for this client</button></div>
     <fieldset disabled={busy || !draftReady} className="form retail-fields">
@@ -313,6 +337,8 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
           <strong>{paymentSummary ? money(paymentSummary.remaining) : '—'}</strong></div>
         <p className="muted">Cash means due today. Only the amount collected marks the invoice paid. {paymentSummary?.status === 'Paid' ? 'Paid invoices need no collection reminder.' : 'A collection reminder is set for four days.'}</p>
         <label>Next visit<input type="date" value={nextVisit} onChange={e => setNextVisit(e.target.value)} /></label>
+        <button type="button" className="wide" disabled={selected.length === 0} onClick={() => void shareDispatch()}>Dispatch note</button>
+        {dispatchMsg && <p className="muted" role="status">{dispatchMsg}</p>}
         <button className="primary" disabled={selected.length === 0 && !pendingAttempt}>
           {busy ? 'Creating invoice…' : 'Submit and create invoice'}
         </button>
