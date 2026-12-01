@@ -29,6 +29,7 @@ it('has one back button that always goes one step back',async()=>{
   await click(host.querySelector('[aria-label="Increase Fixture product"]')!)
   await click([...host.querySelectorAll('button')].find(b=>b.textContent?.includes('View Cart'))!)
   expect(host.textContent).toContain('Review order')
+  expect(host.textContent).not.toContain('Dispatch note') // the dispatch note exists only after an order is made
   expect(host.querySelectorAll('.back-btn').length).toBe(1)
   expect(host.textContent).not.toContain('Back to products')
   expect(back().getAttribute('aria-label')).toBe('Back to products')
