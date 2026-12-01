@@ -61,7 +61,7 @@ export default function App() {
         : <Routes key={repId}>
           <Route path="/" element={<Outlets version={sync.version + sync.pending} />} />
           <Route path="/outlets/new" element={<NewOutlet repId={repId} onSaved={() => void sync.refresh()} />} />
-          <Route path="/dashboard" element={<MobileOverview version={sync.version} />} />
+          <Route path="/dashboard" element={<MobileOverview version={sync.version} canUpdateRate={access.allowed} />} />
           <Route path="/reports" element={<AdminHandoff path="/admin" />} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/me" element={<FieldAccount />} />

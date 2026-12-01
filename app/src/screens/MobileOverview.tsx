@@ -10,7 +10,7 @@ type SnapshotInvoice = { created_at: string; total: string; outstanding: string 
 const PERIODS = [{ key: 'today', label: 'Today' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }] as const
 
 /** Field capture only. Reporting and controls belong to the admin website; the two invoice totals below only read the saved snapshot. */
-export function MobileOverview({ version }: { version: number }) {
+export function MobileOverview({ version, canUpdateRate = false }: { version: number; canUpdateRate?: boolean }) {
   const [state, setState] = useState<{version:number; clients?:number; drafts?:number; invoices?:SnapshotInvoice[]; rates?:FxVersion[]; at?:number; error?:string}>({version})
   const [period, setPeriod] = useState<(typeof PERIODS)[number]['key']>('today')
   useEffect(() => {
@@ -25,7 +25,9 @@ export function MobileOverview({ version }: { version: number }) {
   try { if (current && state.invoices && state.at) summary = invoiceSummary(state.invoices, period, new Date(state.at)) } catch (e) { summaryError = e instanceof Error ? e.message : String(e) }
   const rateNotice = current && state.rates && state.at ? rateExpiryNotice(state.rates, new Date(state.at)) : undefined
   return <main className="mobile-overview">
-    {rateNotice && <section className="rate-banner" role="alert"><span>{rateNotice}</span><Link to="/admin">Update rate</Link></section>}
+    {rateNotice && (canUpdateRate
+      ? <section className="rate-banner" role="alert"><span>{rateNotice}</span><Link to="/admin">Update rate</Link></section>
+      : <section className="rate-banner" role="alert"><span>The exchange rate has expired. Ask an admin to update it.</span></section>)}
     <section className="sales-hero"><p>Field workspace</p><strong>Ready for your next visit.</strong><span>Capture once. Keep moving.</span></section>
     {current && state.error && <p role="alert" className="error">{state.error}</p>}
     <div className="dashboard-actions" aria-label="Quick actions">
