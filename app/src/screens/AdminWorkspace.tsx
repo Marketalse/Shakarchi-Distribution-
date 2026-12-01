@@ -703,6 +703,7 @@ export function AdminWorkspace({
     await onSync();
     refresh();
   }
+  const [searchOpen, setSearchOpen] = useState(false)
   function search(e: FormEvent) {
     e.preventDefault();
     if (query.trim()) navigate('/admin/search?q=' + encodeURIComponent(query.trim()));
@@ -747,11 +748,13 @@ export function AdminWorkspace({
 <button className="admin-mobile-toggle" aria-label="Toggle admin menu" aria-expanded={mobileOpen} aria-controls="admin-sidebar" onClick={() => setMobileOpen(v => !v)}>
 <AdminIcon name="menu" />
 </button>
-<form className="admin-search" onSubmit={search}>
+{searchOpen ? <form className="admin-search" onSubmit={e => { search(e); if (query.trim()) setSearchOpen(false) }} onKeyDown={e => { if (e.key === 'Escape') setSearchOpen(false) }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !query.trim()) setSearchOpen(false) }}>
 <AdminIcon name="search" />
-<input aria-label="Search workspace" placeholder="Search clients, invoices or products" value={query} onChange={e => setQuery(e.target.value)} />
+<input autoFocus aria-label="Search workspace" placeholder="Search clients, invoices or products" value={query} onChange={e => setQuery(e.target.value)} />
 <button type="submit" aria-label="Search workspace records">Search</button>
-</form>
+</form> : <button type="button" className="admin-search-toggle" aria-label="Open search" aria-expanded="false" onClick={() => setSearchOpen(true)}>
+<AdminIcon name="search" />
+</button>}
 <div className="admin-topbar-actions">{['overview','reports','activity'].includes(segment) ? <select aria-label="Workspace reporting period" value={period} onChange={e => setPeriod(e.target.value as AdminPeriod)}>
 <option value="today">Today</option>
 <option value="week">Last 7 days</option>
