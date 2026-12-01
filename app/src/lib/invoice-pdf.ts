@@ -1,5 +1,5 @@
-import {formatUsd,formatIqdRate} from './money'
-import {invoiceItem,invoiceSellingPrice,type ProductSnapshot} from './invoice-display'
+import {formatUsd} from './money'
+import {invoiceItem,type ProductSnapshot} from './invoice-display'
 export type PdfInvoice={id:string;invoice_no:number;outlet_id?:string;total:string;collected:string;outstanding:string;payment_status:string;created_at:string;recipient_snapshot:{name?:string}|null}
 /** Indicative IQD figure at the rate in force on the invoice date; omitted when no rate was in force. */
 export type PdfIqd={iqd:string;rate:string}
@@ -30,20 +30,20 @@ export async function invoicePdf(invoice:PdfInvoice,lines:PdfLine[],iqd?:PdfIqd,
  function start(){ctx.fillStyle='white';ctx.fillRect(0,0,1240,1754);text('Invoice',60,110,1100,64,true);y=156;for(const name of wrap(`#${invoice.invoice_no} · ${invoice.recipient_snapshot?.name||'Client name unavailable'} · ${date} · ${invoice.payment_status}`,1120,22)){text(name,60,y,1120,22);y+=32}y+=30}
  function finish(){text(`Page ${pages+1}`,60,1716,1100,19);if(pages)pdf.addPage();pdf.addImage(canvas.toDataURL('image/jpeg',.94),'JPEG',0,0,210,297,undefined,'FAST');pages++}
  const ensure=(height:number)=>{if(y+height>1640){finish();start()}}
- const header=(brand:string,modes:string[])=>{text(brand,60,y,700,26,true);right(`Category [${modes.length?modes.join('/ '):'—'}]`,1180,y,24);rule(y+12);y+=50;text('#',60,y,60,22,true);text('Flavor',200,y,500,22,true);right('Unit',820,y,22,true);text('TTL',900,y,100,22,true);rule(y+12,1);y+=44}
+ const header=(brand:string,modes:string[])=>{text(brand,60,y,700,26,true);right(`Category [${modes.length?modes.join('/ '):'—'}]`,1180,y,24);rule(y+12);y+=50;text('#',60,y,60,22,true);text('Flavor',200,y,700,22,true);right('TTL',1180,y,22,true);rule(y+12,1);y+=44}
  start()
  for(const group of groupByBrand(lines)){
   ensure(160);header(group.brand,group.modes)
-  for(const line of group.lines){const item=invoiceItem(line.product_snapshot),name=wrap(item.name,540)
+  for(const line of group.lines){const item=invoiceItem(line.product_snapshot),name=wrap(item.name,800)
    if(y+name.length*34+8>1640){finish();start();header(group.brand,group.modes)}
-   right(String(linePacks(line)),150,y);right(String(invoiceSellingPrice(line.product_snapshot,line.unit_price)),820);text(name[0],200,y,540);right(formatUsd(line.line_total),1180,y)
-   for(let i=1;i<name.length;i++){y+=34;text(name[i],200,y,540)}
+   right(String(linePacks(line)),150,y);text(name[0],200,y,800);right(formatUsd(line.line_total),1180,y)
+   for(let i=1;i<name.length;i++){y+=34;text(name[i],200,y,800)}
    y+=38}
   y+=34
  }
- ensure(420);rule(y-10);text('TTL',60,y+24,100,24,true);right(String(lines.reduce((sum,line)=>sum+linePacks(line),0)),150,y+24,24,true);right(formatUsd(invoice.total),1180,y+24,24,true);rule(y+40);y+=84
- if(iqd){right(`≈ ${iqd.iqd} IQD`,1180,y,24,true);text('IQD equivalent (indicative)',60,y,700,22);y+=30;text(`At ${formatIqdRate(iqd.rate)}, the rate in force on the invoice date.`,60,y,1100,18);y+=44}
- else{text('IQD equivalent: no exchange rate was recorded for this invoice date.',60,y,1100,20);y+=44}
+ ensure(420);rule(y-10);text('TTL',60,y+24,100,24,true);right(String(lines.reduce((sum,line)=>sum+linePacks(line),0)),150,y+24,24,true);right(formatUsd(invoice.total),1180,y+24,24,true)
+ if(iqd){ctx.font=`600 24px ${family}`;const w=ctx.measureText(formatUsd(invoice.total)).width;ctx.font=`italic 300 22px ${family}`;ctx.fillStyle='#6b7385';ctx.direction='ltr';ctx.textAlign='right';ctx.fillText(`≈ ${iqd.iqd} IQD`,1180-w-28,y+24)}
+ rule(y+40);y+=84
  for(const [label,amount]of [['Collected Amount',invoice.collected],['Credit',invoice.outstanding],...(clientBalance===undefined?[]:[['Client Balance',clientBalance]])]){text(label,60,y,300,22);right(formatUsd(amount),480,y,22);ctx.fillStyle='#1d2a44';ctx.fillRect(290,y+10,190,1);y+=44}
  y+=40;ctx.font=`600 24px ${family}`;ctx.fillStyle='#1d2a44';ctx.textAlign='center';ctx.fillText('Thank you for your business',620,y)
  finish();return new File([pdf.output('blob')],`Invoice-${String(invoice.invoice_no).replace(/[^0-9A-Za-z-]/g,'')}.pdf`,{type:'application/pdf'})
