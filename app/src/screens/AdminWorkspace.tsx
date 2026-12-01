@@ -192,7 +192,7 @@ function GrossProfitPanel() {
  </div>
  <p className="admin-subtle">Cost evidence: {result.total.lines-result.total.missing-result.total.returns} of {result.total.lines} lines. {result.total.missing} missing cost, currency or line metadata; {result.total.returns} returns needing verified cost-impact review. Missing information never becomes zero cost.</p>
  {!result.total.lines&&<p>No issued invoice lines in this period.</p>}
- <details><summary>Gross profit by product</summary><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Brand / product line</th><th>Item</th><th>Sales · USD</th><th>Cost · USD</th><th>Gross profit · USD</th><th>Margin</th></tr></thead><tbody>{result.groups.map((g,index)=><tr key={index}><td>{g.brand} / {g.line}</td><td>{g.label}</td><td>{formatUsd(g.value.sales)}</td><td>{amount(g.value.cost)}</td><td>{amount(g.value.profit)}</td><td>{g.value.margin===null?'Unavailable':g.value.margin+'%'}</td></tr>)}</tbody></table></div></details>
+ <details><summary>Gross profit by product</summary><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Brand / model</th><th>Item</th><th>Sales · USD</th><th>Cost · USD</th><th>Gross profit · USD</th><th>Margin</th></tr></thead><tbody>{result.groups.map((g,index)=><tr key={index}><td>{g.brand} / {g.line}</td><td>{g.label}</td><td>{formatUsd(g.value.sales)}</td><td>{amount(g.value.cost)}</td><td>{amount(g.value.profit)}</td><td>{g.value.margin===null?'Unavailable':g.value.margin+'%'}</td></tr>)}</tbody></table></div></details>
  <details><summary>Gross profit by client</summary><p className="admin-subtle">Product gross profit only; no delivery or overhead allocation.</p><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Client</th><th>Sales · USD</th><th>Cost · USD</th><th>Gross profit · USD</th><th>Margin</th></tr></thead><tbody>{result.clients.map(c=><tr key={c.id}><td><Link to={'/admin/clients/'+c.id}>{data.clients.find(client=>client.id===c.id)?.retail_name||'Client unavailable'}</Link></td><td>{formatUsd(c.sales)}</td><td>{amount(c.cost)}</td><td>{amount(c.profit)}</td><td>{c.margin===null?'Unavailable':c.margin+'%'}</td></tr>)}</tbody></table></div></details>
  </>}
  </Panel>
@@ -223,7 +223,7 @@ function Overview() {
 </div>
   {summary.report.discrepancy !== '0.00' && <p role="alert" className="error">Payment reconciliation required: {formatUsd(summary.report.discrepancy)} difference. Refresh before relying on this report.</p>}
   {summary.report.unallocatedCash !== '0.00' && <p className="warn-text">Unallocated cash {formatUsd(summary.report.unallocatedCash)} is separate from invoice collection progress.</p>}
-  <Panel title="Sales by brand → product line → item">
+  <Panel title="Sales by brand → model → item">
 <p className="admin-subtle">Issued invoice cohort · USD · original invoice descriptions</p>
 {groupError ? <p role="alert">{groupError}</p> : !salesGroups.length ? <p>No issued sales in this period.</p> : [...new Set(salesGroups.map(r=>r.brand))].map(brand=><details key={brand}><summary>{brand} · {formatUsd(sumUsd(salesGroups.filter(r=>r.brand===brand).map(r=>r.total)))}</summary>{[...new Set(salesGroups.filter(r=>r.brand===brand).map(r=>r.line))].map(line=><details key={line}><summary>{line} · {formatUsd(sumUsd(salesGroups.filter(r=>r.brand===brand&&r.line===line).map(r=>r.total)))}</summary><ul>{salesGroups.filter(r=>r.brand===brand&&r.line===line).map(row=><li key={row.variant}>{row.variant}: {formatUsd(row.total)}</li>)}</ul></details>)}</details>)}
 </Panel>
@@ -547,7 +547,7 @@ function Catalog() {
 <tr>
 <th>Product</th>
 <th>Brand</th>
-<th>Product line</th>
+<th>Model</th>
 <th>Classification</th>
 <th>Status</th>
 <th>Action</th>
