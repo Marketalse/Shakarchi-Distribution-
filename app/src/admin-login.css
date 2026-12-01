@@ -2,7 +2,7 @@
 /* Background photo: "White clouds under blue sky" by engin akyurt on Unsplash (free to use). */
 .admin-auth:has(.admin-login) { position:relative; background:#8ec9ee url('/admin-login-sky.jpg') center/cover no-repeat; }
 .admin-auth > main.admin-login { width:100%; max-width:380px; background:linear-gradient(180deg,#cdf0fb 0%,rgba(255,255,255,.92) 34%,#fff 100%); border:1px solid rgba(255,255,255,.9); border-radius:24px; box-shadow:0 24px 60px rgba(50,110,160,.18); overflow:visible; }
-.admin-login .admin-login-brand { position:fixed; top:24px; left:28px; font-size:20px; font-weight:600; color:var(--ink,#1d2a44); }
+.admin-login .admin-login-brand { position:fixed; top:24px; left:28px; font-size:20px; font-weight:600; color:#fff; text-shadow:0 1px 6px rgba(20,40,70,.45); }
 .admin-login .auth-sheet { padding:28px 24px 22px; gap:10px; }
 .admin-login .admin-login-icon { width:52px; height:52px; margin:0 auto 6px; display:grid; place-items:center; border-radius:16px; background:#fff; color:var(--ink,#1d2a44); box-shadow:0 6px 18px rgba(50,110,160,.18); }
 .admin-login .admin-login-icon svg { width:22px; height:22px; }
