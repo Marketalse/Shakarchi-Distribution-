@@ -143,7 +143,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
       </section>
       <div className="invoice-share-row"><InvoicePdfActions invoiceId={selected.id} compact/><button type="button" onClick={() => void share()}>Share text summary</button></div>
       <div className="invoice-dispatch-actions"><button type="button" className="icon-button dispatch-copy-button" aria-label="Copy dispatch note" title="Copy dispatch note" disabled={!lines?.length} onClick={() => void copyDispatchNote()}><MobileIcon name="box" size={20}/></button></div>
-      {['Unpaid','Partially paid'].includes(selected.payment_status) && <Link className="button primary invoice-collect-action" to={'/admin/collections?invoice='+selected.id}>Record payment</Link>}
+      {['Unpaid','Partially paid'].includes(selected.payment_status) && <Link className="button primary invoice-collect-action" to={'/collect/'+selected.id}>Record payment</Link>}
       {embedded&&<Link className="button" to={(embedded?'/admin/collections?invoice=':'/admin?invoice=') + selected.id}>Manage collections and reminders</Link>}
     </> : <>
       <nav className="retail-tabs" aria-label="Order list">
