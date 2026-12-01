@@ -87,8 +87,9 @@ export function usdToIqd(usd: string | number, exchangeRate: string | number): s
   return new Intl.NumberFormat('en-US').format(whole)
 }
 
-/** IQD figure for an invoice, using only the rate in force when it was issued. Undefined when none was. */
+/** IQD figure for an invoice: the rate in force when it was issued, else the newest rate on file (marked `latest`). Undefined only when no rate exists at all. */
 export function invoiceIqd(total: string | number, issuedAt: string, versions: FxVersion[]) {
-  const rate = rateInForce(versions, issuedAt)
-  return rate ? { iqd: usdToIqd(total, rate.exchange_rate_used), rate: String(rate.exchange_rate_used) } : undefined
+  const inForce = rateInForce(versions, issuedAt)
+  const rate = inForce ?? [...versions].sort((a, b) => b.version - a.version)[0]
+  return rate ? { iqd: usdToIqd(total, rate.exchange_rate_used), rate: String(rate.exchange_rate_used), ...(inForce ? {} : { latest: true }) } : undefined
 }
