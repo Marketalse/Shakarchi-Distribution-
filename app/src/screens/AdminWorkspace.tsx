@@ -8,7 +8,8 @@ import {invoiceGrossProfit, receivablesAging} from '../lib/finance-reports';
 import {watchAdminRefresh} from '../lib/admin-refresh';
 import {operationalReport} from '../lib/operational-report';
 import {catalogSales} from '../lib/catalog-report';
-import {PAGE_SIZES, pageSlice} from '../lib/catalog-display';
+import {PAGE_SIZES, pageSlice, activeSwitchRequest} from '../lib/catalog-display';
+import {operation, soloApi} from '../lib/solo-api';
 import {AdminNotifications} from './AdminNotifications';
 import {clientPaymentStatus} from '../lib/invoice-display';
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -510,7 +511,19 @@ function Catalog() {
     [query, setQuery] = useState(''),
     [brand, setBrand] = useState('All'),
     [page, setPage] = useState(1),
-    [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(100);
+    [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(100),
+    [switching, setSwitching] = useState(''),
+    [switchError, setSwitchError] = useState('');
+  async function setActive(p: (typeof data.products)[number]) {
+    if (switching) return;
+    setSwitching(p.id); setSwitchError('');
+    try {
+      if (!supabase) throw Error('Database connection unavailable.');
+      await soloApi(supabase).updateProduct(operation(activeSwitchRequest(p, !p.active)));
+      refresh();
+    } catch (e) { setSwitchError((p.flavour || p.product_line) + ': ' + fail(e)); }
+    finally { setSwitching(''); }
+  }
   const section = params.get('section') === 'brands' ? 'Brands' : 'Products';
   if (section === 'Brands') return <>
 <Link className="admin-secondary" to="/admin/catalog">Back to catalog</Link>
@@ -546,14 +559,14 @@ function Catalog() {
 <td>{p.product_line}</td>
 <td>{p.is_own_brand ? 'Our catalog' : 'Competitor'}</td>
 <td>
-<Status value={p.active ? 'Active' : 'Inactive'} />
+<button type="button" role="switch" aria-checked={p.active} aria-label={(p.active ? 'Turn off ' : 'Turn on ') + (p.flavour || p.product_line)} className="admin-switch" disabled={!!switching} onClick={() => void setActive(p)}><span /></button> <Status value={switching === p.id ? 'Saving…' : p.active ? 'Active' : 'Inactive'} />
 </td>
 <td>
 <Link className="admin-secondary" to={'/admin/catalog/edit/' + p.id}>Edit</Link>
 </td>
 </tr>)}</tbody>
 </table>
-</div>{!shown.length ? <p className="admin-empty">No product records match this view.</p> : <nav className="admin-pager" aria-label="Catalog pages">
+</div>{switchError && <p role="alert" className="error">{switchError}</p>}{!shown.length ? <p className="admin-empty">No product records match this view.</p> : <nav className="admin-pager" aria-label="Catalog pages">
 <p role="status">Showing {paged.from.toLocaleString('en-US')}–{paged.to.toLocaleString('en-US')} of {paged.total.toLocaleString('en-US')}</p>
 <label>Rows per page <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value) as (typeof PAGE_SIZES)[number]); setPage(1) }}>{PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
 <div className="admin-toolbar">
