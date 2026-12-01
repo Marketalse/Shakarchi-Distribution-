@@ -6,6 +6,7 @@ import { getPosition, nearbyOutlets, type Nearby, type Position } from '../lib/g
 import { DUPLICATE_RADIUS_M, OUTLET_TYPES } from '../lib/config'
 import { useServiceAreas } from '../lib/useServiceAreas'
 import { areaChoices } from '../lib/service-areas'
+import { PHONE_LENGTH, PHONE_PLACEHOLDER, cleanPhone, phoneProblem } from '../lib/phone'
 import type { Relationship } from '../lib/types'
 import { en as t } from '../i18n/en'
 
@@ -32,6 +33,8 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
   }
 
   async function save(ignoreDuplicates: boolean) {
+    const phoneError = phoneProblem(f.owner_phone) ?? phoneProblem(f.staff_phone)
+    if (phoneError) return setError(phoneError)
     if (!pos) return setError('Capture the store location before saving.')
     if (!ignoreDuplicates) {
       const near = nearbyOutlets(await db.outlets.toArray(), pos.lat, pos.lng, DUPLICATE_RADIUS_M)
@@ -84,11 +87,11 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
         </label>
         <label>{t.form.area}<input required value={f.area} onChange={set('area')} /></label>
         <label>{t.form.owner}<input value={f.owner_name} onChange={set('owner_name')} /></label>
-        <label>{t.form.ownerPhone}<input type="tel" inputMode="tel" value={f.owner_phone} onChange={set('owner_phone')} /></label>
+        <label>{t.form.ownerPhone}<input type="tel" inputMode="numeric" autoComplete="off" maxLength={PHONE_LENGTH} placeholder={PHONE_PLACEHOLDER} value={f.owner_phone} onChange={(e) => setF({ ...f, owner_phone: cleanPhone(e.target.value) })} /></label>
         <button type="button" className="link optional-contact" aria-expanded={optionalContact} aria-controls="new-staff-contact" onClick={() => setOptionalContact(value => !value)}>{optionalContact ? 'Hide optional contact' : '+ Optional contact'}</button>
         {optionalContact && <div id="new-staff-contact" className="form">
           <label>Staff name<input autoComplete="off" value={f.staff_name} onChange={set('staff_name')} /></label>
-          <label>Staff phone<input type="tel" value={f.staff_phone} onChange={set('staff_phone')} /></label>
+          <label>Staff phone<input type="tel" inputMode="numeric" autoComplete="off" maxLength={PHONE_LENGTH} placeholder={PHONE_PLACEHOLDER} value={f.staff_phone} onChange={(e) => setF({ ...f, staff_phone: cleanPhone(e.target.value) })} /></label>
         </div>}
         <label>{t.form.address}<input value={f.address} onChange={set('address')} /></label>
         <div>
