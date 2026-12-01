@@ -1,5 +1,6 @@
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {RetailTag} from './RetailTag'
+import {BackButton} from './BackButton'
 import {invoiceRetailReference} from '../lib/retail-reference'
 import type {Outlet} from '../lib/types'
 import {liveQuery} from 'dexie'
@@ -126,7 +127,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
 
   return <main>
     {selected ? <>
-      <button className="link" onClick={() => { setSelected(undefined);setParams({}); setLineState(undefined); setNotice('') }}>Back to orders</button>
+      <div className="detail-heading"><BackButton label="Back to orders" onClick={() => { setSelected(undefined);setParams({}); setLineState(undefined); setNotice('') }} /></div>
       <p><RetailTag {...invoiceRetailReference(selected,retails)}/></p>
       <section className="invoice-paper invoice-receipt" aria-label="Invoice receipt">
         <header className="invoice-brand">{logo && <img src={logo} alt="Shakarchi Distribution logo" onError={event=>{event.currentTarget.hidden=true}} />}<strong>Shakarchi Distribution</strong></header>
@@ -143,7 +144,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
       </section>
       <div className="invoice-share-row"><InvoicePdfActions invoiceId={selected.id} compact/><button type="button" onClick={() => void share()}>Share text summary</button></div>
       <div className="invoice-dispatch-actions"><button type="button" className="icon-button dispatch-copy-button" aria-label="Copy dispatch note" title="Copy dispatch note" disabled={!lines?.length} onClick={() => void copyDispatchNote()}><MobileIcon name="box" size={20}/></button></div>
-      {['Unpaid','Partially paid'].includes(selected.payment_status) && <Link className="button primary invoice-collect-action" to={'/admin/collections?invoice='+selected.id}>Record payment</Link>}
+      {['Unpaid','Partially paid'].includes(selected.payment_status) && <Link className="button primary invoice-collect-action" to={'/collect/'+selected.id}>Record payment</Link>}
       {embedded&&<Link className="button" to={(embedded?'/admin/collections?invoice=':'/admin?invoice=') + selected.id}>Manage collections and reminders</Link>}
     </> : <>
       <nav className="retail-tabs" aria-label="Order list">
