@@ -26,7 +26,7 @@ export default function App() {
   const { pathname } = useLocation()
   const title = pathname === '/reports' ? 'Reports' : pathname === '/dashboard' ? 'Overview'
     : pathname === '/orders' ? 'Orders'
-    : pathname === '/me' ? 'Me'
+    : pathname === '/me' ? 'User'
     : pathname.startsWith('/admin') ? 'Admin website'
     : pathname === '/outlets/new' ? 'New client'
     : pathname.startsWith('/retails/') ? 'Retail Details'
