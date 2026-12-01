@@ -19,6 +19,30 @@ export function nearbyOutlets(outlets: Outlet[], lat: number, lng: number, radiu
     .sort((a, b) => a.distance_m - b.distance_m)
 }
 
+const normName = (s: string) => s.toLowerCase().replace(/[ً-ٟ]/g, '').replace(/\s+/g, ' ').trim()
+
+/**
+ * Outlets on the phone that are probably the same shop as a new one: a similar name within `radiusM`,
+ * or the same owner phone. A different shop that merely sits nearby is not a duplicate. Nearest first.
+ */
+export function likelyDuplicates(
+  outlets: Outlet[],
+  candidate: { retail_name: string; owner_phone?: string; lat: number; lng: number },
+  radiusM: number,
+): Nearby[] {
+  const name = normName(candidate.retail_name)
+  return outlets
+    .map((o) => ({ o, distance_m: distanceM(candidate.lat, candidate.lng, o.lat, o.lng) }))
+    .filter(({ o, distance_m }) => {
+      const other = normName(o.retail_name)
+      const similar = other === name || (other.length >= 4 && name.length >= 4 && (other.includes(name) || name.includes(other)))
+      const samePhone = Boolean(candidate.owner_phone) && o.owner_phone === candidate.owner_phone
+      return (similar && distance_m <= radiusM) || samePhone
+    })
+    .map(({ o, distance_m }) => ({ id: o.id, retail_name: o.retail_name, distance_m }))
+    .sort((a, b) => a.distance_m - b.distance_m)
+}
+
 export interface Position { lat: number; lng: number; accuracy_m: number; captured_at: string }
 
 /** Ask the phone for its position. Rejects with a readable message. */
