@@ -1,9 +1,6 @@
-/* Admin portal sign-in, from the owner's reference image: sky background, centred glass card, icon tile, leading field icons. App colours (ink and lime) are kept. */
-.admin-auth:has(.admin-login) { position:relative; background:
-  radial-gradient(ellipse 60% 28% at 12% 104%, #fff 0 55%, transparent 72%),
-  radial-gradient(ellipse 55% 24% at 88% 106%, #fff 0 55%, transparent 72%),
-  radial-gradient(ellipse 45% 18% at 50% 110%, rgba(255,255,255,.95) 0 55%, transparent 72%),
-  linear-gradient(180deg, #8ec9ee 0%, #bfe3f6 45%, #e8f5fc 100%); }
+/* Admin portal sign-in, from the owner's reference image: sky photo background, centred glass card, icon tile, leading field icons. App colours (ink and lime) are kept. */
+/* Background photo: "White clouds under blue sky" by engin akyurt on Unsplash (free to use). */
+.admin-auth:has(.admin-login) { position:relative; background:#8ec9ee url('/admin-login-sky.jpg') center/cover no-repeat; }
 .admin-auth > main.admin-login { width:100%; max-width:380px; background:linear-gradient(180deg,#cdf0fb 0%,rgba(255,255,255,.92) 34%,#fff 100%); border:1px solid rgba(255,255,255,.9); border-radius:24px; box-shadow:0 24px 60px rgba(50,110,160,.18); overflow:visible; }
 .admin-login .admin-login-brand { position:fixed; top:24px; left:28px; font-size:20px; font-weight:600; color:var(--ink,#1d2a44); }
 .admin-login .auth-sheet { padding:28px 24px 22px; gap:10px; }
