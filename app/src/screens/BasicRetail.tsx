@@ -339,7 +339,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
         <div className={'catalog-cards '+layout}>
         {visibleProducts?.map(item => <div className="card sku-row" key={item.id}>
           <div className="product-tags"><span>{brandOf(item)}</span><span>{catalogMode(item.product_line)||'Type not set'}</span><span title="Inventory quantities are not tracked yet">Stock not tracked</span></div><ProductImage path={item.image_path} label={skuOf(item)}/>
-          <div className="sku-info"><strong>{skuOf(item)}</strong><p className="product-line-name">{item.product_line}</p><p>{money(packTotal(item.selling_price, item.items_per_half_pack, 1))} / Pack</p></div>
+          <div className="sku-info"><strong>{skuOf(item)}</strong><p className="product-line-name">{item.product_line}</p><p>{money(packTotal(item.selling_price, item.items_per_half_pack, 1))} / Pack</p><p className="muted product-uom">1 Pack = {item.items_per_half_pack * 2} items{item.packs_per_box ? ` · 1 Box = ${item.packs_per_box} Packs` : ''}</p></div>
           <div className="stepper-area"><div className="stepper">
             <button type="button" aria-label={'Decrease ' + skuOf(item)} disabled={!lines[item.id]}
               onClick={() => setLines(current => ({ ...current, [item.id]: Math.max(0, (current[item.id] || 0) - 0.5) }))}>−</button>
