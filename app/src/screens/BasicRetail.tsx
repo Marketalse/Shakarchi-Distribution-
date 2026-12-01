@@ -14,7 +14,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BackButton } from './BackButton'
 import { db } from '../lib/db'
 import { supabase } from '../lib/supabase'
-import { formatUsd, formatUsdSummary, formatIqdRate, sumUsd, usdCents } from '../lib/money'
+import { formatUsd, formatUsdSummary, formatIqdRate, invoiceIqd, sumUsd, usdCents, type FxVersion } from '../lib/money'
 import { packTotal, packBreakdown } from '../lib/pack'
 import { CREDIT_DAYS, checkoutBalance, validTerms } from '../lib/checkout'
 import { soloApi } from '../lib/solo-api'
@@ -184,6 +184,7 @@ function ClientInvoiceHistory({outletId,revision}:{outletId:string;revision:numb
 export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,ownerId,cacheVersion,reviewBack=0,onReviewingChange }: { reviewBack?: number; onReviewingChange?: (reviewing: boolean) => void; outletId: string; visitId: string; onVisitTaken?:()=>void; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
   const [revision, setRevision] = useState(0)
   const catalog = useRows(()=>fieldCatalog(db,supabase),`${revision}:${cacheVersion}`,'catalog')
+  const rates = useRows(() => fieldTable<FxVersion>(db, 'fx_rate_versions').then(rows => rows ?? []), String(cacheVersion), 'fx-rates')
   const priorBalance = useRows(()=>visitRows<Balance>(db,supabase,ownerId,outletId,'solo_invoice_balances','id,invoice_no,outlet_id,total,collected,outstanding,overpayment,due_date,payment_status,recipient_snapshot'),`prior-balance:${outletId}:${cacheVersion}:${revision}`,'prior-balance:'+ownerId+':'+outletId)
   const [brand, setBrand] = useState('')
   const [productLine,setProductLine]=useState('')
@@ -253,6 +254,8 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
   const visibleProducts = catalog.data?.filter(item => (!brand || brandOf(item) === brand) && (!productLine || item.product_line === productLine) && (!mode || catalogMode(item.product_line)===mode) && (!query || [skuOf(item),brandOf(item),item.product_line,item.sku].join(' ').toLocaleLowerCase().includes(query)))
   const selected = catalog.data?.filter(i => lines[i.id] > 0) ?? []
   const total = sum(selected.map(i => packTotal(i.selling_price, i.items_per_half_pack, lines[i.id])))
+  /** Small indicative IQD figure for the amount typed in "collected now"; nothing when it is empty, invalid or no rate exists. */
+  const collectedIqd = (() => { try { return usdCents(initialReceipt) > 0n && rates.data?.length ? invoiceIqd(initialReceipt, new Date().toISOString(), rates.data)?.iqd : undefined } catch { return undefined } })()
   let paymentSummary: ReturnType<typeof checkoutBalance> | undefined
   try { paymentSummary = checkoutBalance(total,initialReceipt) } catch { /* Display validation on submit. */ }
   let priorDebt: ReturnType<typeof clientDebt> | undefined
@@ -344,10 +347,9 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
           {CREDIT_DAYS.map(days => <option key={days} value={days}>Credit — {days} days</option>)}
         </select></label>
         <label>Amount collected now · $<div className="collection-input-row"><input type="number" min="0" max={total}
-          step="0.01" required value={initialReceipt} onFocus={e => e.currentTarget.select()} onChange={e => setInitialReceipt(e.target.value)} /><button type="button" className="collection-max" onClick={() => setInitialReceipt(String(total))}>Max</button></div></label>
+          step="0.01" required value={initialReceipt} onFocus={e => e.currentTarget.select()} onChange={e => setInitialReceipt(e.target.value)} /><button type="button" className="collection-max" onClick={() => setInitialReceipt(String(total))}>Max</button></div>{collectedIqd && <small className="muted" style={{display:'block',marginTop:6}}>IQD equivalent: {collectedIqd} IQD</small>}</label>
         <div className="card summary-line"><span>Remaining balance · {paymentSummary?.status ?? 'Check amount'}</span>
           <strong>{paymentSummary ? money(paymentSummary.remaining) : '—'}</strong></div>
-        <p className="muted">Cash means due today. Only the amount collected marks the invoice paid. {paymentSummary?.status === 'Paid' ? 'Paid invoices need no collection reminder.' : 'A collection reminder is set for four days.'}</p>
         <label>Next visit<input type="date" value={nextVisit} onChange={e => setNextVisit(e.target.value)} /></label>
         <button className="primary" disabled={selected.length === 0 && !pendingAttempt}>
           {busy ? 'Creating invoice…' : 'Submit and create invoice'}
