@@ -19,10 +19,11 @@ export function ServiceAreas({embedded=false}:{embedded?:boolean}={}){
    await cacheServiceAreas(db,owner,supabase);setNotice('Area updated.')
   }catch(e){setFailure(String((e as Error).message))}finally{setBusy(false)}
  }
- return <main>{!embedded&&<><Link to="/admin">Admin hub</Link><h1>Service areas</h1></>}<p className="muted">Controls new client choices. Saved client locations stay unchanged.</p>
+ const Wrap=embedded?'div':'main'
+ return <Wrap>{!embedded&&<><Link to="/admin">Admin hub</Link><h1>Service areas</h1></>}<p className="muted">Controls new client choices. Saved client locations stay unchanged.</p>
   {!configured && <p role="status">Database setup pending. The initial three choices remain available for capture.</p>}
   {error && <p className="muted">{error}</p>}
   <ul className="list">{areas.map(area=><li key={area.id}><span>{area.label}</span><button role="switch" aria-checked={area.active} aria-label={area.label+' active'} disabled={busy || !configured} onClick={()=>void toggle(area)}>{area.active?'Active':'Inactive'}</button></li>)}</ul>
   {failure && <p role="alert" className="error">{failure}</p>}{notice && <p role="status">{notice}</p>}
- </main>
+ </Wrap>
 }
