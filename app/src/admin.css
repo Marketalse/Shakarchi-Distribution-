@@ -918,3 +918,14 @@ button.admin-notification{background:none;border:0;padding:0;cursor:pointer;font
 .admin-content button.admin-switch:hover:not(:disabled){background:#bcc6cf;border:0}
 .admin-content button.admin-switch[aria-checked="true"]:hover:not(:disabled){background:#6c9a14}
 .admin-content button.admin-switch:active:not(:disabled){transform:none}
+
+
+/* Button feedback: hover, pressed, keyboard focus and disabled/saving states for admin buttons */
+.admin-content button{cursor:pointer;transition:background-color .15s,border-color .15s,transform .05s}
+.admin-content button:hover:not(:disabled){background:#f3f6f8;border-color:#cfd7de}
+.admin-content button.primary:hover:not(:disabled){background:#b8e03a;border-color:#b8e03a}
+.admin-content button:active:not(:disabled){transform:translateY(1px);background:#e8edf1}
+.admin-content button.primary:active:not(:disabled){background:#a9d02f;border-color:#a9d02f}
+.admin-content button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.admin-content button:disabled{opacity:.55;cursor:progress}
+@media (prefers-reduced-motion:reduce){.admin-content button{transition:none}}
