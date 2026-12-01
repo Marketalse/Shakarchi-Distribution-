@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import '../back-to-top.css'
 /** Floating "Back to top" button. Appears after the page is scrolled; hover shows its label on devices with a pointer. */
 export function BackToTop(){
  const [show,setShow]=useState(false)
