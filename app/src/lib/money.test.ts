@@ -53,7 +53,8 @@ describe('IQD equivalent at the invoice date', () => {
 
   it('shows no IQD figure when no rate was in force on the invoice date', () => {
     expect(invoiceIqd('100.00', '2026-11-07T12:00:00Z', rates)).toEqual({ iqd: '131,050', rate: '1310.5' })
-    expect(invoiceIqd('100.00', '2026-11-25T12:00:00Z', rates)).toBeUndefined()
+    expect(invoiceIqd('100.00', '2026-11-25T12:00:00Z', rates)).toMatchObject({ latest: true })
+    expect(invoiceIqd('100.00', '2026-11-25T12:00:00Z', [])).toBeUndefined()
   })
 })
 
