@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../lib/db'
 import { createOutlet } from '../lib/outlet'
-import { getPosition, likelyDuplicates, type Nearby, type Position } from '../lib/geo'
+import { getPosition, type Position } from '../lib/geo'
+import { findExistingClient } from '../lib/duplicate-check'
+import { supabase } from '../lib/supabase'
 import { DUPLICATE_RADIUS_M, OUTLET_TYPES } from '../lib/config'
 import { useServiceAreas } from '../lib/useServiceAreas'
 import { areaChoices } from '../lib/service-areas'
@@ -22,7 +24,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
   const [pos, setPos] = useState<Position | null>(null)
   const [gpsBusy, setGpsBusy] = useState(false)
   const [error, setError] = useState('')
-  const [dupes, setDupes] = useState<Nearby[] | null>(null)
+  const [existing, setExisting] = useState<{ id: string; name: string } | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
   async function locate() {
@@ -32,18 +34,18 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     setGpsBusy(false)
   }
 
-  async function save(ignoreDuplicates: boolean) {
+  async function save() {
+    setExisting(null)
     const phoneError = phoneProblem(f.owner_phone) ?? phoneProblem(f.staff_phone)
     if (phoneError) return setError(phoneError)
     if (!pos) return setError('Capture the store location before saving.')
-    if (!ignoreDuplicates) {
-      const near = likelyDuplicates(
-        await db.outlets.toArray(),
-        { retail_name: f.retail_name, owner_phone: f.owner_phone || undefined, lat: pos.lat, lng: pos.lng },
-        DUPLICATE_RADIUS_M,
-      )
-      if (near.length > 0) return setDupes(near)
-    }
+    const match = await findExistingClient(
+      db,
+      supabase,
+      { retail_name: f.retail_name, owner_phone: f.owner_phone || undefined, lat: pos.lat, lng: pos.lng },
+      DUPLICATE_RADIUS_M,
+    )
+    if (match) return setExisting({ id: match.id, name: match.retail_name })
     try {
       const outlet = await createOutlet(db, {
         ...f,
@@ -58,25 +60,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     } catch (e) { setError((e as Error).message) }
   }
 
-  function submit(e: FormEvent) { e.preventDefault(); void save(false) }
-
-  if (dupes) {
-    return (
-      <main>
-        <h1>{t.form.duplicateTitle}</h1>
-        <ul className="list">
-          {dupes.map((d) => (
-            <li key={d.id}>
-              <button className="wide" onClick={() => navigate(`/retails/${d.id}`, { replace: true })}>
-                <strong>{d.retail_name}</strong> · {t.form.metres(d.distance_m)} — {t.form.duplicateUse}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button className="wide" onClick={() => { setDupes(null); void save(true) }}>{t.form.duplicateIgnore}</button>
-      </main>
-    )
-  }
+  function submit(e: FormEvent) { e.preventDefault(); void save() }
 
   return (
     <main>
@@ -109,6 +93,10 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
           {pos.accuracy_m > 50 && <p className="warn-text">Location is approximate. Move outside and try again.</p>}
         </section>}
         {error && <p className="error" role="alert">{error}</p>}
+        {existing && <p className="error" role="alert">
+          This client is already recorded: <strong>{existing.name}</strong>.{' '}
+          <button type="button" className="link" onClick={() => navigate(`${adminMode ? '/admin/clients' : '/retails'}/${existing.id}`)}>Open it</button>
+        </p>}
         <div className="row">
           <button type="button" onClick={() => navigate(-1)}>{t.form.cancel}</button>
           <button className="primary">{t.form.save}</button>
