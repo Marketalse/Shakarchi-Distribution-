@@ -10,7 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { MobileIcon } from './MobileIcon'
 import { dispatchNote, invoiceItem, invoiceQuantity, invoiceUnit, invoiceSellingPrice, type ProductSnapshot } from '../lib/invoice-display'
 import '../invoice.css'
-import { formatUsd, formatIqdRate, invoiceIqd, usdToIqd, type FxVersion } from '../lib/money'
+import { formatUsd, invoiceIqd, usdToIqd, type FxVersion } from '../lib/money'
 import { supabase } from '../lib/supabase'
 
 type Invoice = {
@@ -137,7 +137,6 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
         <div className="invoice-totals" aria-label="Invoice amounts">
           <div className="invoice-amount-line"><span>Total Order :</span><strong>{money(selected.total)}</strong></div>
           {iqd && <div className="invoice-amount-line invoice-iqd"><span>Total IQD :</span><strong>{iqd.iqd} IQD</strong></div>}
-          <p className="muted invoice-iqd-note">{!rates ? 'IQD equivalent not loaded on this phone yet. Sync to load exchange rates.' : iqd ? `At ${formatIqdRate(iqd.rate)}${iqd.latest ? `, the latest rate (none was recorded for ${day(selected.created_at)})` : `, the rate in force on ${day(selected.created_at)}`}. Indicative only; the USD amount is the amount due.` : 'No exchange rate was recorded for this invoice date, so no IQD figure is shown.'}</p>
           <div className="invoice-amount-line"><span>Collected to date</span><strong>{money(selected.collected)}</strong></div>
           <div className="invoice-amount-line invoice-remaining"><span>Remaining Debt :</span><strong>{money(selected.outstanding)}</strong></div>
           {remainingIqd && <div className="invoice-amount-line invoice-iqd"><span>Remaining IQD :</span><strong>{remainingIqd} IQD</strong></div>}
