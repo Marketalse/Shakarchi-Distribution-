@@ -49,3 +49,20 @@ export async function flushCommands(db: LocalDb, ownerId: string, remote: Comman
   for (const item of commands) {if(!include(item))continue;if(item.rejected){errors.push(item.last_error??'Saved operation needs review.');continue}try{await sendCommand(db, ownerId, item.rpc, item.id, item.request, remote)}catch(e){errors.push(e instanceof Error?e.message:String(e))}}
   if(errors.length)throw Error(errors.join(' · '))
 }
+
+/** Rate requests have their own archive step with a pointer to clear, so they are not discarded here. */
+export const DISCARDABLE_EXCLUDES = ['publish_solo_fx_rate']
+
+/** Remove a request the server definitively refused. Nothing was written remotely. A copy is kept on this device as evidence. */
+export async function discardRejectedCommand(db: LocalDb, ownerId: string, id: string) {
+  await db.transaction('rw', [db.commands, db.local_meta, db.attachments], async () => {
+    const row = await db.commands.get(id)
+    if (!row || row.owner_id !== ownerId) throw Error('This request is no longer in the queue.')
+    if (!row.rejected) throw Error('Only a request the server refused can be discarded.')
+    if (DISCARDABLE_EXCLUDES.includes(row.rpc)) throw Error('Exchange-rate requests are handled on the exchange-rate screen.')
+    if (await db.local_meta.get('command-result:' + id)) throw Error('The server already answered this request. It was kept.')
+    await db.local_meta.put({ key: 'discarded-command:' + ownerId + ':' + id, value: JSON.stringify({ command: row, discarded_at: new Date().toISOString() }) })
+    await db.commands.delete(id)
+    await db.attachments.delete(id)
+  })
+}
