@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach,describe,expect,it } from 'vitest'
 import { LocalDb } from './db'
-import { bindWorkspaceOwner,openCaptureSession,newSurveyDraft,saveSurveyDraft,queueSurveyDraft,flushCapture,requestCaptureFinish,type CaptureRemote } from './capture-store'
+import { bindWorkspaceOwner,markOrderTaken,openCaptureSession,newSurveyDraft,saveSurveyDraft,queueSurveyDraft,flushCapture,requestCaptureFinish,type CaptureRemote } from './capture-store'
 
 const databases:LocalDb[]=[]
 const create=()=>{const db=new LocalDb('capture-flow-'+crypto.randomUUID());databases.push(db);return db}
@@ -115,3 +115,16 @@ it('retains answers and the original resolved visit when a closed visit rejects 
  const saved=await db.capture_drafts.get(draft.id);expect(saved?.status).toBe('rejected');expect(saved?.final_request).toMatchObject({visit_id:'original-closed',answers:{available:false,count:0}});
  await flushCapture(db,'owner',s.remote);expect(opens).toBe(1);expect(s.submitted.size).toBe(0);
 });
+
+describe('one order per visit',()=>{
+  it('opens a new visit for the next order but lets a survey keep using the old one',async()=>{
+    const db=create();await bindWorkspaceOwner(db,'owner')
+    const first=await openCaptureSession(db,'owner','client','order')
+    expect((await openCaptureSession(db,'owner','client','order')).id).toBe(first.id)
+    await markOrderTaken(db,first.id)
+    expect((await openCaptureSession(db,'owner','client','survey')).id).toBe(first.id)
+    const next=await openCaptureSession(db,'owner','client','order')
+    expect(next.id).not.toBe(first.id)
+    expect((await db.capture_sessions.get(first.id))?.finish_requested).toBe(true)
+  })
+})

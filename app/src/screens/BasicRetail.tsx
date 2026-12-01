@@ -8,7 +8,7 @@ import {liveQuery} from 'dexie'
 import {fieldCatalog} from '../lib/catalog'
 import {stagePhoto} from '../lib/attachments'
 import {fieldTable,offlineOwner,cachedFieldRead} from '../lib/offline'
-import {openCaptureSession,requestCaptureFinish} from '../lib/capture-store'
+import {markOrderTaken,openCaptureSession,requestCaptureFinish} from '../lib/capture-store'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { db } from '../lib/db'
@@ -40,6 +40,9 @@ const brandOf = (item: CatalogItem) => item.brand ?? item.product_line
 const skuOf = (item: CatalogItem) => item.flavour || item.product_line
 const message = (error: unknown) =>
   error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error)
+/** The database allows one order per visit; this is how it words a second one. */
+const visitHasOrder = (text: string) => /orders_visit_id_key/.test(text)
+const visitTakenText = 'This visit already has an order, so this one cannot be sent. Discard it to start a new order on a new visit; your items are kept.'
 
 async function rows<T>(table: string, columns: string, outletId?: string, key = 'id'): Promise<T[]> {
   if (!supabase) throw new Error('Connect Supabase to load this page.')
@@ -81,6 +84,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
   const [visitId, setVisitId] = useState('')
   const [visitError, setVisitError] = useState('')
   const [visitBusy, setVisitBusy] = useState(false)
+  const [visitRefresh, setVisitRefresh] = useState(0)
   useEffect(() => {
     if (!outletId || ['Summary','Profile','Survey forms','Payments'].includes(tab) || !supabase) return
     let active = true
@@ -90,7 +94,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       error => { if (active) { setVisitError(message(error)); setVisitBusy(false) } },
     )
     return () => { active = false }
-  }, [outletId, tab,ownerId])
+  }, [outletId, tab,ownerId,visitRefresh])
   async function finishVisit() {
     if (!supabase || !visitId || visitBusy) return
     setVisitBusy(true)
@@ -134,7 +138,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {['Order','Survey'].includes(tab) && visitBusy && <p role="status">Loading visit…</p>}
       {['Order','Survey'].includes(tab) && visitError && <p className="error" role="alert">{visitError}</p>}
-      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onSurvey={()=>setTab('Survey forms')} />}
+      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onVisitTaken={()=>setVisitRefresh(n=>n+1)} onSurvey={()=>setTab('Survey forms')} />}
       {tab === 'Survey' && visitId && !visitBusy && !visitError && <SurveyForm key={outletId} outletId={outletId} visitId={visitId} />}
       {['Order','Survey'].includes(tab) && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
     </main>
@@ -166,7 +170,7 @@ function ClientInvoiceHistory({outletId,revision}:{outletId:string;revision:numb
   return <section className="card journey-card"><h2>Customer Journey</h2><p className="muted">Recent invoices</p>{error?<p role="alert">{error}</p>:!data?<p role="status">Loading invoices…</p>:!data.length?<p>No invoices yet.</p>:<table className="invoice-summary"><thead><tr><th>Invoice date</th><th>Invoice amount</th></tr></thead><tbody>{[...data].sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(row=><tr key={row.id}><td>{new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',dateStyle:'medium'}).format(new Date(row.created_at))}</td><td><Link to={'/orders?invoice='+row.id} aria-label={'Open invoice details for '+new Date(row.created_at).toLocaleDateString('en-GB')}>{money(row.total)}</Link></td></tr>)}</tbody></table>}</section>
 }
 
-export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVersion }: { outletId: string; visitId: string; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
+export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,ownerId,cacheVersion }: { outletId: string; visitId: string; onVisitTaken?:()=>void; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
   const [revision, setRevision] = useState(0)
   const catalog = useRows(()=>fieldCatalog(db,supabase),`${revision}:${cacheVersion}`,'catalog')
   const priorBalance = useRows(()=>visitRows<Balance>(db,supabase,ownerId,outletId,'solo_invoice_balances','id,invoice_no,outlet_id,total,collected,outstanding,overpayment,due_date,payment_status,recipient_snapshot'),`prior-balance:${outletId}:${cacheVersion}:${revision}`,'prior-balance:'+ownerId+':'+outletId)
@@ -192,6 +196,22 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
     catch { return null }
   })
   const attempt = useRef<Attempt>(pendingAttempt)
+  const [visitTaken,setVisitTaken]=useState(false)
+  useEffect(()=>{if(!pendingAttempt)return;let active=true;void db.commands.get(pendingAttempt.id).then(row=>{if(active&&row?.last_error&&visitHasOrder(row.last_error)){setVisitTaken(true);setError(visitTakenText)}});return()=>{active=false}},[pendingAttempt])
+  /** The server refused this order because its visit already has one. Keep the items as a draft and move on to a new visit. */
+  async function discardRefused(){
+    if(!pendingAttempt||!window.confirm('Discard this refused order and start a new one on a new visit? Your items are kept so you can submit them again.'))return
+    try{
+      const [items,savedTerms,savedNextVisit,savedReceipt,savedVisit]=JSON.parse(pendingAttempt.key) as [{sku_id:string;quantity:number}[],string,string,string,string]
+      await db.transaction('rw',[db.local_meta,db.commands],async()=>{
+        await db.local_meta.put({key:draftKey,value:JSON.stringify({lines:Object.fromEntries(items.map(i=>[i.sku_id,i.quantity])),terms:savedTerms,collected:savedReceipt,nextVisit:savedNextVisit})})
+        await db.local_meta.delete(pendingMeta);await db.commands.delete(pendingAttempt.id)
+      })
+      try{localStorage.removeItem(pendingKey);sessionStorage.removeItem(pendingKey)}catch{/* IndexedDB copy is already gone. */}
+      await markOrderTaken(db,savedVisit)
+      attempt.current=null;setPendingAttempt(null);setVisitTaken(false);setError('');onVisitTaken?.()
+    }catch(e){setError('Could not discard the order: '+message(e))}
+  }
   const draftKey=`order-draft:${ownerId}:${outletId}`,pendingMeta=`order-pending:${ownerId}:${outletId}`
   const [draftReady,setDraftReady]=useState(false)
   const draftWrites=useRef(Promise.resolve())
@@ -202,6 +222,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
     if(handled.current.has(id))return;handled.current.add(id)
     try{
       await draftWrites.current
+      try{const visit=JSON.parse(attempt.current?.key??'[]')[4];if(visit)await markOrderTaken(db,visit)}catch{/* The next order simply asks the server again. */}
       await db.transaction('rw',db.local_meta,async()=>{await db.local_meta.delete(pendingMeta);await db.local_meta.delete(draftKey)})
       attempt.current=null;try{localStorage.removeItem(pendingKey);sessionStorage.removeItem(pendingKey)}catch{/* Confirmed server result remains durable; storage cleanup must not create a new attempt. */}
       setPendingAttempt(null);setLines({});setTerms('0');setInitialReceipt('0.0');setNextVisit('');setReviewing(false)
@@ -266,7 +287,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
       })
       await confirmed(submittedId,result)
     } catch (failure) {
-      setError(navigator.onLine?message(failure):'')
+      const taken=visitHasOrder(message(failure));setVisitTaken(taken);setError(taken?visitTakenText:navigator.onLine?message(failure):'')
     } finally {
       setBusy(false)
     }
@@ -279,6 +300,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
       {frozen ? <><p>Terms: {Number(frozen.terms)===0 ? 'Cash — due today' : `Credit — ${frozen.terms} days`}</p><p>Collected: {money(frozen.collected)}</p><ul>{frozen.items.map((item,index)=><li key={index}>{catalog.data?.find(p=>p.id===item.sku_id)?.flavour || 'Saved item'} · {item.uom==='pack' && item.packs_per_box ? packBreakdown(item.quantity,item.packs_per_box) : 'Original quantity retained for review'}</li>)}</ul></> : <p>The saved request needs review; it has not been deleted.</p>}
       <button className="primary" disabled={busy || !frozen}>{busy?'Retrying…':'Retry upload'}</button>
       {error && <p className="error" role="alert">{error}</p>}
+      {visitTaken && <button type="button" onClick={() => void discardRefused()}>Discard and start a new order</button>}
     </section></form>
   }
 
