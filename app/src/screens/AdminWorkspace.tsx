@@ -4,7 +4,7 @@ import {retailReference,invoiceRetailReference,paymentRetailReference} from '../
 import {ManagerHome, ManagerActivity, ManagerClientContext} from './ManagerPages';
 import {managerNavigation} from '../lib/manager-workspace';
 import {AdminAdvisor} from './AdminAdvisor';
-import {invoiceGrossProfit, receivablesAging} from '../lib/finance-reports';
+import {invoiceGrossProfit} from '../lib/finance-reports';
 import {watchAdminRefresh} from '../lib/admin-refresh';
 import {operationalReport} from '../lib/operational-report';
 import {catalogSales} from '../lib/catalog-report';
@@ -56,7 +56,7 @@ const descriptions: Record<string, [string, string]> = {
   collections: ['Collections', 'A focused workspace for payment follow-up.'],
   catalog: ['Catalog', 'Your existing product and brand records.'],
   surveys: ['Surveys & observations', 'Published forms and competitor intelligence.'],
-  imports: ['Imports', 'Review your data before applying a batch.'],
+  imports: ['Bulk import', 'Add many brands, products or competitor price notes at once from a JSON file. Check the preview before applying.'],
   areas: ['Service areas', 'Manage active choices for new client capture.'],
   settings: ['Workspace settings', 'Owner profile and manual exchange rates.'],
   search: ['Search', 'Find clients, invoices and product records.']
@@ -274,7 +274,7 @@ function Overview() {
 <Link className="admin-attention" to="/admin/imports">
 <span className="admin-count">{pending.imports}</span>
 <span>
-<strong>Pending imports</strong>
+<strong>Pending bulk imports</strong>
 <small>Queued in this admin browser only</small>
 </span>
 </Link>
@@ -363,19 +363,6 @@ function InvoiceRegister() {
 </Panel>
 </>;
 }
-function AgingPanel() {
- const {data,clock}=useWorkspace();
- let report:ReturnType<typeof receivablesAging>|undefined,error='';
- try{report=receivablesAging(data.invoices,new Date(clock))}catch(e){error=fail(e)}
- return <Panel title="Customer receivables aging" action={<span className="admin-badge">Current balances · Baghdad</span>}>
- <p className="admin-subtle">Current unpaid invoice balances by days past due. Due today is not overdue. Overpayments do not cancel another invoice's debt. This is not a historical as-of statement.</p>
- {error?<p role="alert" className="error">{error}</p>:report&&<>
- <p>As of {report.today} · Total outstanding {formatUsd(report.total)}</p>
- <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Age</th><th>Invoices</th><th>Outstanding · USD</th></tr></thead><tbody>{report.buckets.map(b=><tr key={b.label}><td>{b.label}</td><td>{b.count}</td><td>{formatUsd(b.amount)}</td></tr>)}</tbody></table></div>
- <details><summary>Open invoices by client</summary><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Client</th><th>Invoice</th><th>Due date</th><th>Age</th><th>Outstanding · USD</th></tr></thead><tbody>{report.rows.map(({invoice,bucket})=><tr key={invoice.id}><td><Link to={'/admin/clients/'+invoice.outlet_id}><RetailTag {...invoiceRetailReference(invoice,data.clients)}/></Link></td><td><Link to={'/admin/orders?invoice='+invoice.id}>{adminInvoiceLabel(invoice)}</Link></td><td>{invoice.due_date??'Unknown'}</td><td>{bucket}</td><td>{formatUsd(invoice.outstanding)}</td></tr>)}</tbody></table></div></details>
- </>}
- </Panel>
-}
 function Collections() {
   const {
       data,
@@ -393,7 +380,6 @@ function Collections() {
 <Metric label="Overdue · USD" value={formatUsd(report.overdue)} detail="Due before today · current balances" />
 <Metric label="Overpayments · USD" value={formatUsd(report.overpayment)} detail="Separate from other invoice debts" />
 </div>
-<AgingPanel />
 <Panel title="Collection reminders">
 <div className="admin-table-scroll">
 <table className="admin-table">
@@ -818,7 +804,7 @@ export function AdminWorkspace({
 <Route path="surveys/observations" element={<Panel title="Responses & observations">
 <OwnerAdmin section="Observations" embedded onChanged={refresh} />
 </Panel>} />
-    <Route path="imports" element={<Panel title="Review and import JSON data">
+    <Route path="imports" element={<Panel title="Bulk import from a JSON file">
 <OwnerAdmin section="Imports" embedded onChanged={refresh} />
 </Panel>} />
 <Route path="areas" element={<div className="admin-panel"><ServiceAreas embedded/></div>} />
