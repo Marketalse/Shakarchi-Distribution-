@@ -1,5 +1,6 @@
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {RetailTag} from './RetailTag'
+import {BackButton} from './BackButton'
 import {invoiceRetailReference} from '../lib/retail-reference'
 import type {Outlet} from '../lib/types'
 import {liveQuery} from 'dexie'
@@ -126,7 +127,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
 
   return <main>
     {selected ? <>
-      <button className="link" onClick={() => { setSelected(undefined);setParams({}); setLineState(undefined); setNotice('') }}>Back to orders</button>
+      <div className="detail-heading"><BackButton label="Back to orders" onClick={() => { setSelected(undefined);setParams({}); setLineState(undefined); setNotice('') }} /></div>
       <p><RetailTag {...invoiceRetailReference(selected,retails)}/></p>
       <section className="invoice-paper invoice-receipt" aria-label="Invoice receipt">
         <header className="invoice-brand">{logo && <img src={logo} alt="Shakarchi Distribution logo" onError={event=>{event.currentTarget.hidden=true}} />}<strong>Shakarchi Distribution</strong></header>
