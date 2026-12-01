@@ -303,7 +303,7 @@
 .mobile-shell .login-hero {padding:0;background:none;color:var(--ink);text-align:center;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:8px}
 .mobile-shell .login-hero h1 {font-size:25px;line-height:1.2;margin:0}
 .mobile-shell .login-hero p {display:none}
-.mobile-shell .login-animation {width:90px;height:90px;position:relative;order:-1;display:grid;place-items:center}
+.mobile-shell .login-animation {width:180px;height:180px;position:relative;order:-1;display:grid;place-items:center}
 .mobile-shell .login-animation>div {position:absolute;inset:0}
 .mobile-shell .login-animation:has(svg:not(.mobile-icon))>.mobile-icon {opacity:0}
 .mobile-shell .login-layout .auth-sheet {width:100%;max-width:none;margin:0;padding:20px;box-sizing:border-box}
@@ -314,7 +314,7 @@
 .mobile-shell .login-layout .account-trust {font-size:10px;margin:12px 0 0;justify-content:center}
 .mobile-shell .login-layout .form label {font-size:12px}
 @media(max-width:360px){.mobile-shell .catalog-cards.list .sku-row{grid-template-columns:112px minmax(0,1fr);gap:8px;padding:40px 10px 10px}.mobile-shell .catalog-cards.list .product-photo{width:112px;height:112px}.mobile-shell .catalog-cards.list .sku-info strong{font-size:15px}.mobile-shell .catalog-cards.list .stepper{padding:0;gap:0}.mobile-shell .catalog-cards.list .stepper output{min-width:26px;max-width:52px;font-size:10px;white-space:normal}.mobile-shell .catalog-toolbar{align-items:stretch;flex-direction:column}.mobile-shell .layout-switch{justify-content:flex-end}.mobile-shell .retail-row .client-avatar{display:none}}
-@media(max-height:700px){.mobile-shell .login-hero h1{font-size:21px}.mobile-shell .login-animation{width:62px;height:62px}.mobile-shell .login-layout{gap:8px}.mobile-shell .login-layout .auth-sheet{padding:16px}.mobile-shell .login-layout .form{gap:8px}.mobile-shell .login-layout .account-trust{margin-top:8px}}
+@media(max-height:700px){.mobile-shell .login-hero h1{font-size:21px}.mobile-shell .login-animation{width:110px;height:110px}.mobile-shell .login-layout{gap:8px}.mobile-shell .login-layout .auth-sheet{padding:16px}.mobile-shell .login-layout .form{gap:8px}.mobile-shell .login-layout .account-trust{margin-top:8px}}
 @media(max-height:520px) and (orientation:landscape){.mobile-shell .login-layout{max-width:760px;grid-template-columns:1fr 1.2fr;align-items:center}}
 .mobile-shell .catalog-cards.grid .sku-row {flex-wrap:nowrap}
 .mobile-shell .catalog-cards.grid .stepper-area {flex-basis:auto;min-width:0;width:100%;margin:0}
