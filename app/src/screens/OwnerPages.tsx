@@ -1,3 +1,4 @@
+import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {RetailTag} from './RetailTag'
 import {invoiceRetailReference} from '../lib/retail-reference'
@@ -112,7 +113,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
     if (!selected || !lines?.length) { setError('Invoice items are not ready to copy.'); return }
     const client=retails.find(row=>row.id===selected.outlet_id)
     const store=selected.recipient_snapshot?.name || lineState?.clientName || client?.retail_name || 'Store name not recorded'
-    const phone=client?.owner_phone?.trim() || 'Not recorded'
+    const phone=toEnglishDigits(client?.owner_phone?.trim() || 'Not recorded')
     const location=client?.address?.trim() || [client?.area,client?.province].filter(Boolean).join(', ') || 'Not recorded'
     const text=dispatchNote({store,phone,location},lines)
     try {
@@ -190,10 +191,10 @@ export function OwnerProfile({ userId, embedded=false, onChanged }: { userId: st
     if (!name) { setError('Enter your full name.'); return }
     setBusy(true); setError(''); setNotice('')
     const { error } = await supabase.from('profiles').update({
-      full_name: name, phone: String(data.get('phone') || '').trim() || null,
+      full_name: name, phone: toEnglishDigits(String(data.get('phone') || '').trim()) || null,
     }).eq('id', userId)
     if (error) setError(error.message)
-    else {setProfile({full_name:name,phone:String(data.get('phone')||'').trim()||null});setNotice('Profile updated.');onChanged?.()}
+    else {setProfile({full_name:name,phone:toEnglishDigits(String(data.get('phone')||'').trim())||null});setNotice('Profile updated.');onChanged?.()}
     setBusy(false)
   }
   return <main>
@@ -201,7 +202,7 @@ export function OwnerProfile({ userId, embedded=false, onChanged }: { userId: st
     {!profile && !error && <p role="status">Loading profile…</p>}
     {profile && <details className="profile-editor" open={embedded || undefined}><summary><MobileIcon name="edit" size={22} />Edit profile</summary><form className="form" onSubmit={event => void save(event)}>
       <label>Full name<input name="name" defaultValue={profile.full_name} autoComplete="name" required /></label>
-      <label>Phone<input name="phone" type="tel" defaultValue={profile.phone ?? ''} autoComplete="tel" /></label>
+      <label>Phone<input name="phone" type="tel" defaultValue={toEnglishDigits(profile.phone ?? '')} autoComplete="tel" /></label>
       <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
     </form></details>}
     {!embedded && <div className="profile-links">

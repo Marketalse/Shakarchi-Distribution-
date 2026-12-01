@@ -1,3 +1,4 @@
+import {toEnglishDigits} from './digits'
 import {packBreakdown} from './pack'
 import { multiplyUsd, sumUsd, usdCents } from './money'
 
@@ -47,7 +48,7 @@ export function dispatchNote(
     groups.set(brand, rows)
   }
   return [
-    '🏬 Store: ' + oneLine(header.store), '📞 Phone: ' + oneLine(header.phone), '📍 Location: ' + oneLine(header.location),
+    '🏬 Store: ' + oneLine(header.store), '📞 Phone: ' + oneLine(toEnglishDigits(header.phone)), '📍 Location: ' + oneLine(header.location),
     '', '📦 Order Details',
     ...[...groups].flatMap(([brand, rows]) => ['', `*${brand}*`, ...rows]),
   ].join('\n')
