@@ -1,0 +1,12 @@
+/* Mobile login form, from the owner's supplied design (inputs with right-side icons, uppercase indigo button).
+   Plain CSS version; sizes made fluid, input text kept at 16px so iPhones do not zoom on focus. */
+.mobile-shell .login-layout .form-title { font-size:1.25rem; line-height:1.75rem; font-weight:600; text-align:center; color:#000; margin:0 0 12px; }
+.mobile-shell .login-layout .input-container { position:relative; }
+.mobile-shell .login-layout .input-container input { background:#fff; width:100%; box-sizing:border-box; padding:1rem 3rem 1rem 1rem; font-size:16px; line-height:1.25rem; border:1px solid #e5e7eb; border-radius:.5rem; box-shadow:0 1px 2px 0 rgba(0,0,0,.05); outline:none; margin:8px 0; }
+.mobile-shell .login-layout .input-container span,
+.mobile-shell .login-layout .input-container .show-password { display:grid; position:absolute; top:0; bottom:0; right:0; padding:0 1rem; place-content:center; background:none; border:0; min-height:0; width:auto; color:#9CA3AF; }
+.mobile-shell .login-layout .input-container .show-password { cursor:pointer; }
+.mobile-shell .login-layout .input-container .show-password[aria-pressed=true] { color:#4F46E5; }
+.mobile-shell .login-layout .input-container svg { width:1rem; height:1rem; }
+.mobile-shell .login-layout .form .submit { display:block; width:100%; padding:.75rem 1.25rem; background:#4F46E5; color:#fff; font-size:.875rem; line-height:1.25rem; font-weight:500; border:1px solid #e5e7eb; border-radius:.5rem; text-transform:uppercase; margin:8px 0; }
+.mobile-shell .login-layout .form .submit:disabled { opacity:.6; }
