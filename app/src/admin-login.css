@@ -1,0 +1,24 @@
+/* Admin portal sign-in, from the owner's reference image: sky background, centred glass card, icon tile, leading field icons. App colours (ink and lime) are kept. */
+.admin-auth:has(.admin-login) { position:relative; background:
+  radial-gradient(ellipse 60% 28% at 12% 104%, #fff 0 55%, transparent 72%),
+  radial-gradient(ellipse 55% 24% at 88% 106%, #fff 0 55%, transparent 72%),
+  radial-gradient(ellipse 45% 18% at 50% 110%, rgba(255,255,255,.95) 0 55%, transparent 72%),
+  linear-gradient(180deg, #8ec9ee 0%, #bfe3f6 45%, #e8f5fc 100%); }
+.admin-auth > main.admin-login { width:100%; max-width:380px; background:linear-gradient(180deg,#cdf0fb 0%,rgba(255,255,255,.92) 34%,#fff 100%); border:1px solid rgba(255,255,255,.9); border-radius:24px; box-shadow:0 24px 60px rgba(50,110,160,.18); overflow:visible; }
+.admin-login .admin-login-brand { position:fixed; top:24px; left:28px; font-size:20px; font-weight:600; color:var(--ink,#1d2a44); }
+.admin-login .auth-sheet { padding:28px 24px 22px; gap:10px; }
+.admin-login .admin-login-icon { width:52px; height:52px; margin:0 auto 6px; display:grid; place-items:center; border-radius:16px; background:#fff; color:var(--ink,#1d2a44); box-shadow:0 6px 18px rgba(50,110,160,.18); }
+.admin-login .admin-login-icon svg { width:22px; height:22px; }
+.admin-login h2 { text-align:center; margin:0; font-size:22px; }
+.admin-login .auth-sheet > .muted { text-align:center; margin:0 0 10px; }
+.admin-login .form { gap:10px; display:grid; }
+.admin-login .input-container { position:relative; }
+.admin-login .input-container input { width:100%; box-sizing:border-box; min-height:46px; padding:.7rem 2.6rem; font-size:16px; background:#f1f3f6; border:0; border-radius:12px; outline:none; }
+.admin-login .input-container input::placeholder { color:#9ca3af; font-weight:300; opacity:1; }
+.admin-login .input-container span { position:absolute; top:0; bottom:0; left:0; padding:0 .85rem; display:grid; place-content:center; color:#8b93a1; }
+.admin-login .input-container span svg, .admin-login .show-password svg { width:1rem; height:1rem; }
+.admin-login .show-password { position:absolute; top:0; bottom:0; right:0; padding:0 .85rem; min-height:0; width:auto; background:none; border:0; color:#8b93a1; cursor:pointer; }
+.admin-login .show-password[aria-pressed=true] { color:var(--ink,#1d2a44); }
+.admin-login .link.forgot { justify-self:end; min-height:0; padding:0; font-size:12px; }
+.admin-login .form .submit { min-height:46px; background:var(--lime,#c8f04a); color:var(--ink,#1d2a44); font-weight:600; border:0; border-radius:12px; }
+.admin-login .form .submit:disabled { opacity:.6; }
