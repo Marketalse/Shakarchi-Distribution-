@@ -33,7 +33,9 @@ export function getPosition(): Promise<Position> {
         }
         resolve({ lat, lng, accuracy_m, captured_at: new Date(p.timestamp).toISOString() })
       },
-      (e) => reject(new Error(e.code === e.PERMISSION_DENIED ? 'Location permission was refused' : 'Could not get a GPS position')),
+      (e) => reject(new Error(e.code === e.PERMISSION_DENIED
+        ? 'Location is blocked for this site. Allow location for this site in your phone browser settings, then tap Capture at store again.'
+        : 'Could not get a GPS position. Move to an open area and tap Capture at store again.')),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     )
   })
