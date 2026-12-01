@@ -537,7 +537,7 @@ function Catalog() {
 <th>Product line</th>
 <th>Classification</th>
 <th>Status</th>
-<th>Record</th>
+<th>Action</th>
 </tr>
 </thead>
 <tbody>{paged.rows.map(p => <tr key={p.id}>
@@ -549,7 +549,7 @@ function Catalog() {
 <Status value={p.active ? 'Active' : 'Inactive'} />
 </td>
 <td>
-<Link to={'/admin/catalog/edit/' + p.id}>Open record</Link>
+<Link className="admin-secondary" to={'/admin/catalog/edit/' + p.id}>Edit</Link>
 </td>
 </tr>)}</tbody>
 </table>
