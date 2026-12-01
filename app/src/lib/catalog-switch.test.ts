@@ -10,6 +10,11 @@ describe('catalog active switch', () => {
     const r = activeSwitchRequest({ ...own, is_own_brand: false, selling_price: '1.00', cost_price: '2.00' }, true)
     expect(r.selling_price).toBeNull(); expect(r.cost_price).toBeNull(); expect(r.active).toBe(true)
   })
+  it('refuses to turn on an own-brand product that has no selling price, and prices with extra decimals', () => {
+    expect(() => activeSwitchRequest({ ...own, selling_price: null }, true)).toThrow(/selling price/)
+    expect(() => activeSwitchRequest({ ...own, selling_price: '9.955' }, true)).toThrow(/two decimal/)
+    expect(activeSwitchRequest({ ...own, selling_price: null }, false).active).toBe(false)
+  })
   it('refuses a product with no SKU or brand instead of blanking it', () => {
     expect(() => activeSwitchRequest({ ...own, sku: null }, false)).toThrow(/Edit/)
     expect(() => activeSwitchRequest({ ...own, brand_id: null }, false)).toThrow(/Edit/)
