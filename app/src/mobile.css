@@ -357,3 +357,16 @@
 .mobile-shell .order-prior-balance .metrics dd { margin:0; flex:none; white-space:nowrap; overflow-wrap:normal; text-align:right; }
 /* Route icon on the dark map button: the artwork is black on transparent, so flip it to white */
 .mobile-shell .compact-map .route-pins { width:26px; height:26px; display:block; }
+
+/* Back to top: floats above the bottom bar once the page is scrolled (button supplied by the owner) */
+.mobile-shell .back-to-top { position:fixed; right:16px; bottom:calc(108px + env(safe-area-inset-bottom)); z-index:30; width:50px; height:50px; padding:0; border:0; border-radius:50%; background:rgb(20,20,20); box-shadow:0 0 0 4px rgba(180,160,255,.253); display:flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; transition:width .3s,border-radius .3s,background-color .3s; }
+.mobile-shell .back-to-top svg { width:12px; transition:transform .3s; }
+.mobile-shell .back-to-top path { fill:#fff; }
+.mobile-shell .back-to-top::before { content:"Back to Top"; position:absolute; bottom:-20px; color:#fff; font-size:0; }
+@media (hover:hover) {
+  .mobile-shell .back-to-top:hover { width:140px; border-radius:50px; background:rgb(181,160,255); }
+  .mobile-shell .back-to-top:hover svg { transform:translateY(-200%); }
+  .mobile-shell .back-to-top:hover::before { font-size:13px; bottom:unset; }
+}
+/* On the order screen, sit above the cart bar */
+.mobile-shell:has(.cart-total) .back-to-top { bottom:calc(172px + env(safe-area-inset-bottom)); }

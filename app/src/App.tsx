@@ -11,6 +11,7 @@ import { Orders } from './screens/OwnerPages'
 import { Visit } from './screens/Visit'
 import { MobileIcon } from './screens/MobileIcon'
 import { MobileOverview } from './screens/MobileOverview'
+import { BackToTop } from './screens/BackToTop'
 import { RateUpdate } from './screens/RateUpdate'
 import './mobile.css'
 import { NewPassword } from './screens/NewPassword'
@@ -72,6 +73,7 @@ export default function App() {
           <Route path="/visit/:outletId" element={<Visit repId={repId} onSaved={() => void sync.refresh()} />} />
           <Route path="*" element={<main><h2>Page unavailable</h2><Link to="/">Go to retails</Link></main>} />
         </Routes>}
+      {repId && access.allowed && !recovering && <BackToTop />}
       {repId && access.allowed && !recovering && <nav className="footer-nav" aria-label="Main navigation">
         {tabs.map(([to, label, icon]) => <NavLink end={to === '/'} to={to} key={to}>
           <span className="dock-icon"><MobileIcon name={icon} /></span>
