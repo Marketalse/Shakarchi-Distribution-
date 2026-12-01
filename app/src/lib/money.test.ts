@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatUsd, formatUsdSummary, formatIqdRate, localToUsd, multiplyUsd, sumUsd, usdCents, rateInForce, usdToIqd, invoiceIqd, type FxVersion } from './money'
+import { formatUsd, formatUsdSummary, formatIqdRate, localToUsd, multiplyUsd, sumUsd, usdCents, rateInForce, usdToIqd, invoiceIqd, rateExpiryNotice, type FxVersion } from './money'
 
 describe('USD arithmetic and parallel settlement previews', () => {
   it('keeps cents exact across quantities and aggregation', () => {
@@ -54,5 +54,20 @@ describe('IQD equivalent at the invoice date', () => {
   it('shows no IQD figure when no rate was in force on the invoice date', () => {
     expect(invoiceIqd('100.00', '2026-11-07T12:00:00Z', rates)).toEqual({ iqd: '131,050', rate: '1310.5' })
     expect(invoiceIqd('100.00', '2026-11-25T12:00:00Z', rates)).toBeUndefined()
+  })
+})
+
+describe('rate expiry notice', () => {
+  const v = (version: number, valid_until: string) => ({ id: 'r' + version, version, exchange_rate_used: '1500', rate_timestamp: '2026-11-01T00:00:00Z', valid_until })
+  const now = new Date('2026-12-01T09:00:00Z')
+  it('says nothing when the newest rate is valid or there are no rates', () => {
+    expect(rateExpiryNotice([], now)).toBeUndefined()
+    expect(rateExpiryNotice([v(1, '2026-11-10T00:00:00Z'), v(2, '2026-12-02T00:00:00Z')], now)).toBeUndefined()
+  })
+  it('judges by the newest version, not an older one', () => {
+    expect(rateExpiryNotice([v(2, '2026-11-20T00:00:00Z'), v(1, '2026-12-30T00:00:00Z')], now)).toMatch(/expired on 20 Nov 2026/)
+  })
+  it('treats the exact expiry moment as expired', () => {
+    expect(rateExpiryNotice([v(1, '2026-12-01T09:00:00Z')], now)).toMatch(/expired/)
   })
 })
