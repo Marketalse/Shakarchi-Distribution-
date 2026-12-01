@@ -349,3 +349,6 @@
 .mobile-shell .catalog-cards.list .sku-row .stepper-area { grid-column:1 / -1; grid-row:2; justify-self:stretch; align-self:auto; max-width:none; width:100%; text-align:center; }
 .mobile-shell .catalog-cards.list .sku-row .stepper { display:flex; width:100%; justify-content:space-between; align-items:center; }
 .mobile-shell .catalog-cards.list .sku-row .stepper output { flex:1; min-width:0; max-width:none; text-align:center; }
+
+/* Route icon on the dark map button: the artwork is black on transparent, so flip it to white */
+.mobile-shell .compact-map .route-pins { width:26px; height:26px; filter:invert(1); display:block; }
