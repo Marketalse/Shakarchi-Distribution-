@@ -369,7 +369,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       {editProduct && !editorOnly && <button onClick={() => { setEditProduct(undefined); setProductBrandId('') }}>New product</button>}
       <form {...formProps} data-kind="product" key={editProduct?.id || 'new'}>
         <p className="muted">{editProduct?.sku ? `SKU: ${editProduct.sku}` : 'SKU is generated automatically when you save.'}</p>
-        <label>Product line<input list="brand-product-lines" name="product_line" defaultValue={String(editProduct?.product_line || '')} required /></label>
+        <label>Model<input list="brand-product-lines" name="product_line" defaultValue={String(editProduct?.product_line || '')} required /></label>
         <label>Variant<input name="flavour" defaultValue={String(editProduct?.flavour || '')} required /></label>
         <datalist id="brand-product-lines">{records('product_lines').filter(row=>row.brand_id===productBrandId).map(row=><option key={String(row.id)} value={String(row.name)} />)}</datalist>
         <label>Brand<select name="brand_id" value={productBrandId} onChange={e => setProductBrandId(e.target.value)} required>
