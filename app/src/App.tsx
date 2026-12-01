@@ -11,6 +11,7 @@ import { Orders } from './screens/OwnerPages'
 import { Visit } from './screens/Visit'
 import { MobileIcon } from './screens/MobileIcon'
 import { MobileOverview } from './screens/MobileOverview'
+import { RateUpdate } from './screens/RateUpdate'
 import './mobile.css'
 import { NewPassword } from './screens/NewPassword'
 
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/" element={<Outlets version={sync.version + sync.pending} />} />
           <Route path="/outlets/new" element={<NewOutlet repId={repId} onSaved={() => void sync.refresh()} />} />
           <Route path="/dashboard" element={<MobileOverview version={sync.version} canUpdateRate={access.allowed} />} />
+          <Route path="/rate" element={access.allowed ? <RateUpdate onSaved={() => void sync.refresh()} /> : <main><p role="alert">Owner access required to update the exchange rate.</p></main>} />
           <Route path="/reports" element={<AdminHandoff path="/admin" />} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/me" element={<FieldAccount />} />
