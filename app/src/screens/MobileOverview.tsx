@@ -26,7 +26,7 @@ export function MobileOverview({ version, canUpdateRate = false }: { version: nu
   const rateNotice = current && state.rates && state.at ? rateExpiryNotice(state.rates, new Date(state.at)) : undefined
   return <main className="mobile-overview">
     {rateNotice && (canUpdateRate
-      ? <section className="rate-banner" role="alert"><span>{rateNotice}</span><Link to="/admin">Update rate</Link></section>
+      ? <section className="rate-banner" role="alert"><span>{rateNotice}</span><Link to="/rate">Update rate</Link></section>
       : <section className="rate-banner" role="alert"><span>The exchange rate has expired. Ask an admin to update it.</span></section>)}
     <section className="sales-hero"><p>Field workspace</p><strong>Ready for your next visit.</strong><span>Capture once. Keep moving.</span></section>
     {current && state.error && <p role="alert" className="error">{state.error}</p>}
