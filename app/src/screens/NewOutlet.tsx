@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../lib/db'
 import { createOutlet } from '../lib/outlet'
-import { getPosition, nearbyOutlets, type Nearby, type Position } from '../lib/geo'
+import { getPosition, likelyDuplicates, type Nearby, type Position } from '../lib/geo'
 import { DUPLICATE_RADIUS_M, OUTLET_TYPES } from '../lib/config'
 import { useServiceAreas } from '../lib/useServiceAreas'
 import { areaChoices } from '../lib/service-areas'
@@ -37,7 +37,11 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     if (phoneError) return setError(phoneError)
     if (!pos) return setError('Capture the store location before saving.')
     if (!ignoreDuplicates) {
-      const near = nearbyOutlets(await db.outlets.toArray(), pos.lat, pos.lng, DUPLICATE_RADIUS_M)
+      const near = likelyDuplicates(
+        await db.outlets.toArray(),
+        { retail_name: f.retail_name, owner_phone: f.owner_phone || undefined, lat: pos.lat, lng: pos.lng },
+        DUPLICATE_RADIUS_M,
+      )
       if (near.length > 0) return setDupes(near)
     }
     try {
