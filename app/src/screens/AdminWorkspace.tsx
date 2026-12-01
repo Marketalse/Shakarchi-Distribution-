@@ -604,7 +604,7 @@ function Settings() {
 <Panel title="Owner profile">
 <OwnerProfile userId={userId} embedded onChanged={refresh} />
 </Panel>
-<Panel title="Service areas"><p className="admin-subtle">Manage new-client choices while preserving saved client locations.</p><Link className="admin-secondary" to="/admin/areas">Manage service areas</Link></Panel>
+<Panel title="Service areas"><ServiceAreas embedded /></Panel>
 <Panel title="Manual exchange rate">
 <OwnerAdmin section="Exchange rate" embedded onChanged={refresh} />
 </Panel>
