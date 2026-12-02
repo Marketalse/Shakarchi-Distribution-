@@ -33,7 +33,7 @@ export function MobileOverview({ version, canUpdateRate = false }: { version: nu
     <div className="dashboard-actions" aria-label="Quick actions">
       <Link className="dashboard-action" to="/outlets/new"><MobileIcon name="plus" size={22}/><span>New client</span></Link>
       <Link className="dashboard-action" to="/reports"><MobileIcon name="chart" size={22}/><span>EOD summary</span></Link>
-      <Link className="dashboard-action" to="/admin/collections"><MobileIcon name="wallet" size={22}/><span>Cash collection</span></Link>
+      <Link className="dashboard-action" to="/orders"><MobileIcon name="wallet" size={22}/><span>Cash collection</span></Link>
       <Link className="dashboard-action" to="/" aria-label="Survey: choose a client"><MobileIcon name="check" size={22}/><span>Survey</span></Link>
     </div>
     <section className="overview-invoices" aria-label="Invoice totals">

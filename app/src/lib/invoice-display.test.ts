@@ -24,7 +24,7 @@ describe('customer invoice presentation and debt',()=>{
 
 it('renders declared Pack quantities and matching selling prices without rescaling legacy history',async()=>{
  const {invoiceQuantity,invoiceSellingPrice}=await import('./invoice-display');const snapshot={contract_version:2,base_uom:'half_pack',packs_per_box:10};
- expect(invoiceQuantity(snapshot,3)).toBe('1 Pack · ½ Pack');expect(invoiceSellingPrice(snapshot,'9.95')).toBe('19.90');expect(invoiceSellingPrice(null,'9.95')).toBe('9.95');expect(invoiceQuantity(null,3)).toBe('3 (legacy unit)');
+ expect(invoiceQuantity(snapshot,3)).toBe('1.5 Packs');expect(invoiceSellingPrice(snapshot,'9.95')).toBe('19.90');expect(invoiceSellingPrice(null,'9.95')).toBe('9.95');expect(invoiceQuantity(null,3)).toBe('3 (legacy unit)');
 })
 
 describe('dispatch note',()=>{
@@ -36,7 +36,7 @@ describe('dispatch note',()=>{
    {product_snapshot:v2('Lost Mary','Blue Raz Lemonade'),quantity:14},{product_snapshot:v2('KNZBAR','Martino'),quantity:2},{product_snapshot:v2('KNZBAR','Berry ice'),quantity:7},
   ]
   expect(dispatchNote(header,lines)).toBe([
-   '🏬 Store: Clever','📞 Phone: ٠٧٥٠٨٨٨٢٢٢٦','📍 Location: زنجلي, Nineveh','','📦 Order Details','',
+   '🏬 Store: Clever','📞 Phone: 07508882226','📍 Location: زنجلي, Nineveh','','📦 Order Details','',
    '*LOST MARY*','1. Watermelon Mint | 2.5 Packs','2. Love dream_English | 5.5 Packs','3. Blue Raz Lemonade | 7 Packs','',
    '*KNZBAR*','1. Martino | 1 Pack','2. Berry ice | 3.5 Packs',
   ].join('\n'))

@@ -45,6 +45,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
   const [collectionKind, setCollectionKind] = useState('receipt')
   const [receiptId, setReceiptId] = useState('')
   const [localAmount, setLocalAmount] = useState('')
+  const [usdAmount, setUsdAmount] = useState('')
   const [clock, setClock] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(timer) }, [])
   const [orderId, setOrderId] = useState(params.get('invoice') || '')
@@ -144,6 +145,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       if(label==='Import')setPreview(undefined)
       if(label==='Product')setGeneratedSku('SKU-'+crypto.randomUUID().toUpperCase())
       setNotice(label + ' saved')
+      if (label === 'Collection') setUsdAmount('')
       setRevision(value => value + 1);onChanged?.();return true
     } catch (failure) {
       const code = (failure as Error & { code?: string }).code
@@ -313,7 +315,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       </li>)}</ul></details>
     </>}
     {tab === 'Collections' && <>
-      <label>Invoice<select value={orderId} onChange={event => setOrderId(event.target.value)}>
+      <label>Invoice<select value={orderId} onChange={event => { setOrderId(event.target.value); setUsdAmount('') }}>
         <option value="">Choose invoice</option>
         {records('solo_invoice_balances').map(row => <option key={row.id} value={row.id}>
           {retailReferenceText(invoiceRetailReference(row,records('outlets')))} · Invoice #{format(row.invoice_no)} · {format(row.payment_status)} · {format(row.outstanding)} USD
@@ -329,7 +331,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
           <label>Cash currency<select value={settlementCurrency} onChange={event => setSettlementCurrency(event.target.value)}>
             <option value="USD">USD</option><option value="IQD">IQD · parallel rate</option>
           </select></label>
-          {settlementCurrency === 'USD' ? <label>Amount · USD<input name="amount" type="number" min="0" step="0.01" required /></label> : <>
+          {settlementCurrency === 'USD' ? <label>Amount · USD<span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input name="amount" type="number" min="0" step="0.01" required value={usdAmount} onChange={event => setUsdAmount(event.target.value)} style={{ flex: 1, minWidth: 0 }} />{collectionKind === 'receipt' && Number(invoice.outstanding) > 0 && <button type="button" onClick={() => setUsdAmount(Number(invoice.outstanding).toFixed(2))}>Full balance</button>}</span></label> : <>
             <label>Local cash · IQD<input name="source_amount" type="number" min="0" step="0.01" required value={localAmount} onChange={event => setLocalAmount(event.target.value)} /></label>
             <p>USD ledger amount {convertedAmount}</p>
             <p>{settlementRate ? format(settlementRate.exchange_rate_used) + ' IQD per $1 · ' + format(settlementRate.rate_source) : 'Choose a local receipt to correct or publish a rate first.'}</p>

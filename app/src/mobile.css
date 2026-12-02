@@ -26,6 +26,7 @@
 .mobile-shell .retail-tabs button[aria-pressed=true],.mobile-shell .steps .on { background:var(--ink); color:white; }
 .mobile-shell .metrics { gap:12px; }
 .mobile-shell .metrics>div { padding:18px; }
+.mobile-shell .visit-payments .metrics { grid-template-columns:1fr; }
 .mobile-shell .metrics dd { font-size:22px; letter-spacing:-.4px; }
 .mobile-shell .metrics dt { font-size:11px; }
 .mobile-shell .footer-nav { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(20px + env(safe-area-inset-bottom)); width:calc(100% - 48px); max-width:592px; height:72px; margin:0; padding:0 10px; border:0; border-radius:25px; background:var(--ink); box-shadow:0 8px 24px #13223824; overflow:visible; }
@@ -146,7 +147,7 @@
 .mobile-shell button:focus-visible,.mobile-shell a:focus-visible,.mobile-shell input:focus-visible,.mobile-shell summary:focus-visible,.mobile-shell select:focus-visible { outline:3px solid #607C12; outline-offset:3px; }
 .mobile-shell [hidden] { display:none !important; }
 .mobile-shell .detail-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; }
-.mobile-shell .outlet-primary-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0; }
+.mobile-shell .outlet-primary-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0; flex:1 1 100%; width:100%; }
 .mobile-shell .outlet-primary-actions .button { min-width:0; min-height:48px; padding:8px 10px; display:flex; align-items:center; justify-content:center; gap:6px; text-align:center; font-size:11px; }
 @media(max-width:360px){.mobile-shell .outlet-primary-actions .button{padding:6px;font-size:10px}}
 .mobile-shell .detail-heading button { min-height:44px; padding:0; }
@@ -194,11 +195,12 @@
 
 /* Visit preparation: read-only context above existing capture workflows. */
 .mobile-shell .visit-workspace { display:grid; gap:16px; min-width:0; }
-.mobile-shell .visit-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-.mobile-shell .visit-metric { display:flex; flex-direction:column; gap:4px; padding:14px 12px; background:white; border-radius:16px; min-width:0; }
-.mobile-shell .visit-metric>span { color:#647082; font-size:11px; }
-.mobile-shell .visit-metric>strong { font-size:18px; letter-spacing:-.3px; overflow-wrap:anywhere; }
-.mobile-shell .visit-metric>small { color:#647082; font-size:10px; }
+.mobile-shell .visit-metrics { display:grid; grid-template-columns:1fr; gap:8px; }
+/* One row per figure: label and note on the left, the amount on the right and never broken across lines */
+.mobile-shell .visit-metric { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"label amount" "note amount"; column-gap:12px; row-gap:2px; align-items:center; padding:14px 16px; background:white; border-radius:16px; min-width:0; }
+.mobile-shell .visit-metric>span { grid-area:label; color:#647082; font-size:12px; }
+.mobile-shell .visit-metric>strong { grid-area:amount; font-size:20px; letter-spacing:-.3px; white-space:nowrap; overflow-wrap:normal; text-align:right; }
+.mobile-shell .visit-metric>small { grid-area:note; color:#647082; font-size:11px; }
 .mobile-shell .visit-readiness { display:grid; gap:12px; }
 .mobile-shell .visit-readiness .muted { font-size:11px; }
 .mobile-shell .visit-local-status { font-size:13px; }
@@ -295,7 +297,7 @@
 .mobile-shell .retail-row .tags {display:none}
 .mobile-shell .retail-row .client-identity>span:nth-child(2) {min-width:0;flex:1}
 .mobile-shell .compact-map {position:relative;margin-left:auto;flex:none}
-.mobile-shell .compact-map>summary {display:grid;place-items:center;width:46px;height:46px;min-height:46px;padding:0;border-radius:14px;background:transparent;color:var(--ink);list-style:none;cursor:pointer}
+.mobile-shell .compact-map>summary {display:grid;place-items:center;width:52px;height:52px;min-height:52px;padding:0;border-radius:14px;background:transparent;color:var(--ink);list-style:none;cursor:pointer}
 .mobile-shell .compact-map>summary::-webkit-details-marker {display:none}
 .mobile-shell .compact-map .store-navigation {position:absolute;right:0;top:50px;z-index:20;background:white;box-shadow:0 8px 24px #13223826;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:145px;display:grid;gap:6px}
 .mobile-shell.auth-shell {min-height:100svh;display:grid;place-items:center;padding:16px;box-sizing:border-box}
@@ -303,7 +305,7 @@
 .mobile-shell .login-hero {padding:0;background:none;color:var(--ink);text-align:center;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:8px}
 .mobile-shell .login-hero h1 {font-size:25px;line-height:1.2;margin:0}
 .mobile-shell .login-hero p {display:none}
-.mobile-shell .login-animation {width:90px;height:90px;position:relative;order:-1;display:grid;place-items:center}
+.mobile-shell .login-animation {width:min(100%,380px);height:auto;aspect-ratio:1;margin:-28px 0 -44px;position:relative;order:-1;display:grid;place-items:center}
 .mobile-shell .login-animation>div {position:absolute;inset:0}
 .mobile-shell .login-animation:has(svg:not(.mobile-icon))>.mobile-icon {opacity:0}
 .mobile-shell .login-layout .auth-sheet {width:100%;max-width:none;margin:0;padding:20px;box-sizing:border-box}
@@ -314,7 +316,7 @@
 .mobile-shell .login-layout .account-trust {font-size:10px;margin:12px 0 0;justify-content:center}
 .mobile-shell .login-layout .form label {font-size:12px}
 @media(max-width:360px){.mobile-shell .catalog-cards.list .sku-row{grid-template-columns:112px minmax(0,1fr);gap:8px;padding:40px 10px 10px}.mobile-shell .catalog-cards.list .product-photo{width:112px;height:112px}.mobile-shell .catalog-cards.list .sku-info strong{font-size:15px}.mobile-shell .catalog-cards.list .stepper{padding:0;gap:0}.mobile-shell .catalog-cards.list .stepper output{min-width:26px;max-width:52px;font-size:10px;white-space:normal}.mobile-shell .catalog-toolbar{align-items:stretch;flex-direction:column}.mobile-shell .layout-switch{justify-content:flex-end}.mobile-shell .retail-row .client-avatar{display:none}}
-@media(max-height:700px){.mobile-shell .login-hero h1{font-size:21px}.mobile-shell .login-animation{width:62px;height:62px}.mobile-shell .login-layout{gap:8px}.mobile-shell .login-layout .auth-sheet{padding:16px}.mobile-shell .login-layout .form{gap:8px}.mobile-shell .login-layout .account-trust{margin-top:8px}}
+@media(max-height:700px){.mobile-shell .login-hero h1{font-size:21px}.mobile-shell .login-animation{width:min(100%,250px);margin:-18px 0 -30px}.mobile-shell .login-layout{gap:8px}.mobile-shell .login-layout .auth-sheet{padding:16px}.mobile-shell .login-layout .form{gap:8px}.mobile-shell .login-layout .account-trust{margin-top:8px}}
 @media(max-height:520px) and (orientation:landscape){.mobile-shell .login-layout{max-width:760px;grid-template-columns:1fr 1.2fr;align-items:center}}
 .mobile-shell .catalog-cards.grid .sku-row {flex-wrap:nowrap}
 .mobile-shell .catalog-cards.grid .stepper-area {flex-basis:auto;min-width:0;width:100%;margin:0}
@@ -326,9 +328,6 @@
 /* Keep the client identity clean inside its existing card; keyboard focus remains visible. */
 .mobile-shell .list .retail-row > a.client-identity { border:0; box-shadow:none; background:transparent; }
 
-.mobile-shell .invoice-dispatch-actions { display:flex; justify-content:flex-end; margin-top:8px; }
-.mobile-shell .dispatch-copy-button { display:grid; place-items:center; width:46px; height:46px; padding:0; border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--ink); }
-.mobile-shell .dispatch-copy-button:disabled { opacity:.45; }
 /* Annotation #12.1: keep the invoice PDF and text summary actions together. */
 .mobile-shell .invoice-share-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0; }
 .mobile-shell .invoice-share-row .invoice-pdf-actions { flex:1 1 150px; min-width:0; margin:0; }
@@ -344,11 +343,6 @@
 .mobile-shell .rate-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:12px 14px; border-radius:14px; background:#fff4d6; color:#5b4300; font-size:13px; }
 .mobile-shell .rate-banner a { font-weight:600; color:inherit; text-decoration:underline; min-height:44px; display:inline-flex; align-items:center; }
 
-/* Order list: the quantity stepper gets its own full-width line under the photo and name */
-.mobile-shell .catalog-cards.list .sku-row .product-photo { grid-row:1; align-self:start; }
-.mobile-shell .catalog-cards.list .sku-row .stepper-area { grid-column:1 / -1; grid-row:2; justify-self:stretch; align-self:auto; max-width:none; width:100%; text-align:center; }
-.mobile-shell .catalog-cards.list .sku-row .stepper { display:flex; width:100%; justify-content:space-between; align-items:center; }
-.mobile-shell .catalog-cards.list .sku-row .stepper output { flex:1; min-width:0; max-width:none; text-align:center; }
 
 /* Existing client balance: two full-width rows (label left, amount right) so amounts never wrap */
 .mobile-shell .order-prior-balance .metrics { grid-template-columns:1fr; gap:8px; }
@@ -356,4 +350,4 @@
 .mobile-shell .order-prior-balance .metrics dt { flex:1; min-width:0; font-size:12px; }
 .mobile-shell .order-prior-balance .metrics dd { margin:0; flex:none; white-space:nowrap; overflow-wrap:normal; text-align:right; }
 /* Route icon on the dark map button: the artwork is black on transparent, so flip it to white */
-.mobile-shell .compact-map .route-pins { width:26px; height:26px; display:block; }
+.mobile-shell .compact-map .route-pins { width:36px; height:36px; display:block; }

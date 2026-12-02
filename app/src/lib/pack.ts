@@ -10,10 +10,9 @@ export function packBreakdown(packs: number, packsPerBox: number): string {
  const halves = packs * 2
  const boxes = Math.floor(halves / (packsPerBox * 2))
  const remainder = halves % (packsPerBox * 2)
- const wholePacks = Math.floor(remainder / 2)
+ const packsLeft = remainder / 2
  const parts: string[] = []
  if (boxes) parts.push(`${boxes} ${boxes === 1 ? 'Box' : 'Boxes'}`)
- if (wholePacks) parts.push(`${wholePacks} ${wholePacks === 1 ? 'Pack' : 'Packs'}`)
- if (remainder % 2) parts.push('½ Pack')
+ if (packsLeft) parts.push(`${packsLeft} ${packsLeft === 1 ? 'Pack' : 'Packs'}`)
  return parts.join(' · ') || '0 Packs'
 }
