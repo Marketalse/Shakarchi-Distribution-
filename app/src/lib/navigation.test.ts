@@ -43,6 +43,6 @@ describe('capture once and navigate with the stored destination', () => {
   })
   it('reports denied GPS without inventing coordinates', async () => {
     vi.stubGlobal('navigator', {geolocation:{getCurrentPosition: (_:unknown,error:PositionErrorCallback) => error({code:1,PERMISSION_DENIED:1} as GeolocationPositionError)}})
-    await expect(getPosition()).rejects.toThrow('permission was refused')
+    await expect(getPosition()).rejects.toThrow('Location is blocked for this site')
   })
 })
