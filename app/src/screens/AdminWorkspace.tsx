@@ -569,7 +569,7 @@ function Catalog() {
 <td>{p.product_line}</td>
 <td>{p.is_own_brand ? 'Our catalog' : 'Competitor'}</td>
 <td>
-<button type="button" role="switch" aria-checked={p.active} aria-label={(p.active ? 'Turn off ' : 'Turn on ') + (p.flavour || p.product_line)} className="admin-switch" disabled={!!switching} onClick={() => void setActive(p)}><span /></button> <Status value={switching === p.id ? 'Saving…' : p.active ? 'Active' : 'Inactive'} />
+<button type="button" role="switch" aria-checked={p.active} aria-label={(p.active ? 'Turn off ' : 'Turn on ') + (p.flavour || p.product_line)} className="admin-switch" disabled={!!switching} onClick={() => void setActive(p)}><span /></button>
 </td>
 <td>
 <Link className="admin-secondary" to={'/admin/catalog/edit/' + p.id}>Edit</Link>
