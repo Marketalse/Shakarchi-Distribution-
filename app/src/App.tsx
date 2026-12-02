@@ -77,9 +77,8 @@ export default function App() {
           <Route path="*" element={<main><h2>Page unavailable</h2><Link to="/">Go to retails</Link></main>} />
         </Routes>}
       {repId && access.allowed && !recovering && <nav className="footer-nav" aria-label="Main navigation">
-        {tabs.map(([to, label, icon]) => <NavLink end={to === '/'} to={to} key={to}>
+        {tabs.map(([to, label, icon]) => <NavLink end={to === '/'} to={to} key={to} aria-label={label} title={label}>
           <span className="dock-icon"><MobileIcon name={icon} /></span>
-          {label}
         </NavLink>)}
       </nav>}
     </div>

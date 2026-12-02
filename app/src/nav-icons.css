@@ -1,0 +1,4 @@
+/* Bottom menu shows icons only; the label stays as aria-label/title for screen readers and hover. */
+.mobile-shell .footer-nav a { gap:0; }
+.mobile-shell .footer-nav a .dock-icon { margin:0; }
+.mobile-shell .footer-nav a[aria-current=page] .dock-icon { margin-top:-11px; margin-bottom:0; }
