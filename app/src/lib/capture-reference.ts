@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { LocalDb } from './db'
-import type { SurveyVersion } from './capture-store'
+import type { SurveyVersion, CompetitorProduct } from './capture-store'
 import { assertWorkspaceOwner } from './capture-store'
 import type { SurveyBrand } from './types'
 
@@ -17,11 +17,18 @@ export async function cacheCaptureReference(db:LocalDb,ownerId:string,client:Sup
    if(data.length<500)return result
   }
  }
- const [versions,brands]=await Promise.all([
-  all<SurveyVersion>('survey_versions','id,title,questions'),
+ const [allVersions,templates,brands,products]=await Promise.all([
+  all<SurveyVersion>('survey_versions','id,title,questions,definition,template_id,version_no'),
+  all<{id:string;status:string}>('survey_templates','id,status'),
   all<SurveyBrand>('survey_brands','id,name,is_own,active',true),
+  all<CompetitorProduct>('solo_competitor_catalog','id,brand_id,product_line,flavour'),
  ])
- const reference={owner_id:ownerId,versions,brands,cached_at:new Date().toISOString()}
+ // Phones get only the latest published version of each active survey (older versions are archived); versions made before the Survey Build Lab have no survey and stay as they were.
+ const active=new Set(templates.filter(t=>t.status==='active').map(t=>t.id))
+ const newest=new Map<string,number>()
+ for(const v of allVersions)if(v.template_id)newest.set(v.template_id,Math.max(newest.get(v.template_id)??0,v.version_no??0))
+ const versions=allVersions.filter(v=>!v.template_id||(active.has(v.template_id)&&v.version_no===newest.get(v.template_id)))
+ const reference={owner_id:ownerId,versions,brands,products,cached_at:new Date().toISOString()}
  await db.capture_reference.put(reference)
  return reference
 }

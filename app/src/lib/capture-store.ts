@@ -1,15 +1,17 @@
 import type { LocalDb } from './db'
 import type { SurveyBrand } from './types'
+import type { SurveyDefinition } from './survey-definition'
 
 export type Question = { id: string; label: string; type: string; required: boolean; options?: string[] }
-export type SurveyVersion = { id: string; title: string; questions: Question[] }
-export type CaptureReference = { owner_id: string; versions: SurveyVersion[]; brands: SurveyBrand[]; cached_at: string }
+export type SurveyVersion = { id: string; title: string; questions: Question[]; definition?: SurveyDefinition | null; template_id?: string | null; version_no?: number | null }
+export type CompetitorProduct = { id: string; brand_id: string; product_line: string; flavour: string }
+export type CaptureReference = { owner_id: string; versions: SurveyVersion[]; brands: SurveyBrand[]; products?: CompetitorProduct[]; cached_at: string }
 export type CaptureSession = {
   id: string; owner_id: string; outlet_id: string; opened_at: string
   start_source?: 'order'|'survey'; start_protocol?: 2; server_visit_id?: string; finish_requested?: boolean; order_taken?: boolean; finished_at?: string; finish_operation_id: string
 }
 export type CaptureDraft = {
-  id: string; owner_id: string; session_id: string; outlet_id: string; version_id: string; brand_id: string
+  id: string; owner_id: string; session_id: string; outlet_id: string; version_id: string; brand_id: string; product_id?: string; contract?: 2
   raw_answers: Record<string,string>; answers?: Record<string,string|number|boolean>
   status: 'editing'|'queued'|'synced'|'rejected'|'superseded'|'cancelled'
   created_at: string; updated_at: string; final_request?: Record<string,unknown>; last_error?: string; supersedes?: string
@@ -117,7 +119,9 @@ export async function flushCapture(db: LocalDb, ownerId: string, remote: Capture
     const drafts=await db.capture_drafts.where('session_id').equals(session.id).sortBy('created_at')
     for (const draft of drafts) {
       if (draft.owner_id!==ownerId || draft.status!=='queued') continue
-      const request=draft.final_request ?? {version_id:draft.version_id,outlet_id:draft.outlet_id,visit_id:session.server_visit_id,brand_id:draft.brand_id,answers:draft.answers}
+      const base={version_id:draft.version_id,outlet_id:draft.outlet_id,visit_id:session.server_visit_id,brand_id:draft.brand_id,answers:draft.answers}
+      /** Survey Build Lab surveys (contract 2) also carry the optional competitor product and use submit_solo_survey_v2. */
+      const request=draft.final_request ?? (draft.contract===2 ? {...base,product_id:draft.product_id||null,contract:2} : base)
       if (!draft.final_request) await db.capture_drafts.update(draft.id,{final_request:request})
       try {
         await remote.submit(draft.id,request)

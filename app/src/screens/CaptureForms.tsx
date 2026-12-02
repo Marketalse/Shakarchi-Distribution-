@@ -1,5 +1,5 @@
 import {toEnglishDigits} from '../lib/digits'
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { MobileIcon } from './MobileIcon'
 import type { Outlet } from '../lib/types'
 import { db } from '../lib/db'
@@ -13,6 +13,10 @@ import { useServiceAreas } from '../lib/useServiceAreas'
 import { areaChoices } from '../lib/service-areas'
 import { OUTLET_TYPES } from '../lib/config'
 import { liveQuery } from 'dexie'
+import { answersFromSurvey, rawFromSurvey, surveyDataFromRaw } from '../lib/survey-fill'
+
+/** The survey renderer is a large library, so it loads only when a Survey Build Lab survey is opened. */
+const SurveyFill = lazy(() => import('./SurveyFill'))
 
 export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Outlet; onSaved: () => void; hideHeading?:boolean }) {
   const {areas}=useServiceAreas()
@@ -108,16 +112,19 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     setSaved(await db.capture_drafts.where('session_id').equals(session.id).toArray())
     onChanged()
   }
-  async function submit(event:FormEvent<HTMLFormElement>) {
+  function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if(!draftRef.current || !version || !session || busyRef.current)return
     const values=new FormData(event.currentTarget)
+    void submitWith(()=>surveyAnswers(version!.questions,values))
+  }
+  async function submitWith(getAnswers:()=>NonNullable<CaptureDraft['answers']>) {
+    if(!draftRef.current || !version || !session || busyRef.current)return
     busyRef.current=true;setBusy(true);setError('')
     try {
       await writes.current.catch(()=>{})
       await saveSurveyDraft(db,draftRef.current)
       if(!reference?.brands.some(b=>b.id===draftRef.current!.brand_id && !b.is_own && b.active))throw Error('Choose an approved competitor.')
-      const answers=surveyAnswers(version.questions,values)
+      const answers=getAnswers()
       const submittedId=draftRef.current.id
       await queueSurveyDraft(db,draftRef.current,answers)
       const next=newSurveyDraft(session);draftRef.current=next;setDraft(next);setNotice('Survey saved on this device. Waiting to sync.')
@@ -152,7 +159,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
   async function review(row:CaptureDraft) {
     if(!session || busyRef.current)return
     if(draft?.version_id || draft?.brand_id || Object.values(draft?.raw_answers ?? {}).some(Boolean)){setError('Submit your current draft before opening another.');return}
-    const next={...newSurveyDraft(session),version_id:row.version_id,brand_id:row.brand_id,raw_answers:row.raw_answers,supersedes:row.id}
+    const next={...newSurveyDraft(session),version_id:row.version_id,brand_id:row.brand_id,product_id:row.product_id,contract:row.contract,raw_answers:row.raw_answers,supersedes:row.id}
     try{await saveSurveyDraft(db,next);draftRef.current=next;setDraft(next);setError('');setNotice('Correct the rejected answers and submit again. The original is retained.')}
     catch(failure){setError(String((failure as Error).message))}
   }
@@ -172,10 +179,20 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
       {!version && reference.versions.length>0 ? <section className="survey-type-menu" aria-labelledby="survey-type-title">
         <h3 id="survey-type-title">Choose a survey type</h3>
         <p className="muted">Only published templates synced to this device are listed.</p>
-        <div>{reference.versions.map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}</div>
+        <div>{reference.versions.map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',product_id:'',contract:v.definition?2:undefined,raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}</div>
       </section> : version ? <>
-        <div className="survey-selected-type"><strong>{version.title}</strong><button type="button" className="link" disabled={busy} onClick={()=>change({version_id:'',brand_id:'',raw_answers:{}})}>Change survey type</button></div>
-        <form className="form" onSubmit={e=>void submit(e)} key={draft.id}>
+        <div className="survey-selected-type"><strong>{version.title}</strong><button type="button" className="link" disabled={busy} onClick={()=>change({version_id:'',brand_id:'',product_id:'',contract:undefined,raw_answers:{}})}>Change survey type</button></div>
+        {version.definition ? <div className="form">
+          <fieldset disabled={busy} className="retail-fields form">
+            <label>Competitor brand<select required value={draft.brand_id} onChange={e=>change({brand_id:e.target.value,product_id:''})}><option value="">Choose competitor</option>{reference.brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+            {(reference.products??[]).some(p=>p.brand_id===draft.brand_id) && <label>Product (optional)<select value={draft.product_id??''} onChange={e=>change({product_id:e.target.value})}><option value="">Not listed</option>{(reference.products??[]).filter(p=>p.brand_id===draft.brand_id).map(p=><option key={p.id} value={p.id}>{p.product_line} · {p.flavour}</option>)}</select></label>}
+          </fieldset>
+          <Suspense fallback={<p role="status">Loading survey…</p>}>
+            <SurveyFill key={draft.id} definition={version.definition} initialData={surveyDataFromRaw(version.questions,draft.raw_answers)}
+              onChange={data=>change({raw_answers:rawFromSurvey(data)})} onComplete={data=>void submitWith(()=>answersFromSurvey(version.questions,data))}
+              block={()=>draftRef.current?.brand_id?'':'Choose a competitor first.'} onBlocked={setError} />
+          </Suspense>
+        </div> : <form className="form" onSubmit={e=>void submit(e)} key={draft.id}>
         <fieldset disabled={busy} className="retail-fields form">
           <label>Competitor brand<select name="brand_id" required value={draft.brand_id} onChange={e=>change({brand_id:e.target.value})}><option value="">Choose competitor</option>{reference.brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
           {version.questions.map(q=><label key={q.id}>{q.label}{q.type==='choice'||q.type==='boolean'
@@ -183,7 +200,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
             : <input name={'answer:'+q.id} required={q.required} type={q.type==='number'?'number':'text'} step="any" value={draft.raw_answers[q.id]??''} onChange={e=>change({raw_answers:{...draftRef.current!.raw_answers,[q.id]:e.target.value}})} />}</label>)}
         </fieldset>
         <button disabled={busy}>{busy?'Saving…':'Save survey'}</button>
-      </form></> : null}
+      </form>}</> : null}
     </>}
     {saved.some(d=>!['editing','superseded','cancelled'].includes(d.status)) && <section aria-label="Saved survey status"><h3>Saved surveys</h3><ul className="plain">{saved.filter(d=>!['editing','superseded','cancelled'].includes(d.status)).map(d=><li key={d.id}>
       <strong>{reference?.versions.find(v=>v.id===d.version_id)?.title??'Saved form'}</strong> · {d.status==='synced'?'Synced':d.status==='rejected'?'Needs review':'Waiting to sync'}
