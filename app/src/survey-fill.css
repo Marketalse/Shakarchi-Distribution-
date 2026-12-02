@@ -1,0 +1,8 @@
+/* Phone survey (SurveyJS): keep it inside the screen width and use the app's colours. */
+.survey-fill { min-width:0; max-width:100%; overflow-x:hidden; }
+.survey-fill .sd-root-modern { min-width:0 !important; width:100%; --primary:#1d2a44; --primary-light:rgba(200,240,74,.35); --primary-foreground:#fff; }
+.survey-fill .sd-container-modern { max-width:100%; padding:0; }
+.survey-fill .sd-body, .survey-fill .sd-body__page { padding-left:0 !important; padding-right:0 !important; max-width:100%; }
+.survey-fill .sd-title.sd-container-modern__title { padding:8px 0; }
+.survey-fill input[type=button].sd-btn--action, .survey-fill .sd-navigation__complete-btn { background:var(--lime,#c8f04a); color:var(--ink,#1d2a44); font-weight:600; border-radius:12px; }
+.form > .survey-fill, .form > div { min-width:0; }

@@ -1,4 +1,5 @@
 import 'survey-core/survey-core.min.css'
+import '../survey-fill.css'
 import { useMemo, useRef } from 'react'
 import { Model } from 'survey-core'
 import { Survey } from 'survey-react-ui'
