@@ -10,6 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { openSharedVisit } from '../lib/shared-visit'
 import { supabase } from '../lib/supabase'
 import { formatUsd, localToUsd } from '../lib/money'
+import { parseImportRows } from '../lib/import-rows'
 import { collectionReasonProblem, operation, soloApi, type CollectionRequest, type Operation } from '../lib/solo-api'
 
 type Row = Record<string, unknown> & { id?: string; order_id?: string }
@@ -237,10 +238,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
           break
         }
         case 'import': {
-          const parsed = JSON.parse(get('rows'))
-          if (!Array.isArray(parsed) || !parsed.length || parsed.length > 500 || parsed.some(row => !row || Array.isArray(row) || typeof row !== 'object')) {
-            throw Error('Provide 1 to 500 JSON row objects.')
-          }
+          const parsed = parseImportRows(get('rows'))
           setPreview({ kind: get('kind') as 'brands' | 'products' | 'observations', rows: parsed })
           break
         }
@@ -318,7 +316,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       <label>Invoice<select value={orderId} onChange={event => { setOrderId(event.target.value); setUsdAmount('') }}>
         <option value="">Choose invoice</option>
         {records('solo_invoice_balances').map(row => <option key={row.id} value={row.id}>
-          {retailReferenceText(invoiceRetailReference(row,records('outlets')))} · Invoice #{format(row.invoice_no)} · {format(row.payment_status)} · {format(row.outstanding)} USD
+          {retailReferenceText(invoiceRetailReference(row,records('outlets')))} · Invoice #{format(row.invoice_no)} · {format(row.payment_status)} · {row.outstanding == null ? '—' : formatUsd(String(row.outstanding))}
         </option>)}
       </select></label>
       {invoice && <>
