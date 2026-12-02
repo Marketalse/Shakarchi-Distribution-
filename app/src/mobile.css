@@ -26,6 +26,7 @@
 .mobile-shell .retail-tabs button[aria-pressed=true],.mobile-shell .steps .on { background:var(--ink); color:white; }
 .mobile-shell .metrics { gap:12px; }
 .mobile-shell .metrics>div { padding:18px; }
+.mobile-shell .visit-payments .metrics { grid-template-columns:1fr; }
 .mobile-shell .metrics dd { font-size:22px; letter-spacing:-.4px; }
 .mobile-shell .metrics dt { font-size:11px; }
 .mobile-shell .footer-nav { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(20px + env(safe-area-inset-bottom)); width:calc(100% - 48px); max-width:592px; height:72px; margin:0; padding:0 10px; border:0; border-radius:25px; background:var(--ink); box-shadow:0 8px 24px #13223824; overflow:visible; }
