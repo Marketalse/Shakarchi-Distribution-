@@ -59,7 +59,6 @@ const descriptions: Record<string, [string, string]> = {
   orders: ['Orders & invoices', 'Review invoices and collection balances.'],
   collections: ['Collections', 'A focused workspace for payment follow-up.'],
   catalog: ['Catalog', 'Your existing product and brand records.'],
-  surveys: ['Surveys & observations', 'Published forms and competitor intelligence.'],
   'survey-lab': ['Survey Build Lab', 'Build, preview and publish surveys, and review responses.'],
   imports: ['Bulk import', 'Add many brands, products or competitor price notes at once from a JSON file. Check the preview before applying.'],
   areas: ['Service areas', 'Manage active choices for new client capture.'],
@@ -269,7 +268,7 @@ function Overview() {
 <small>{formatUsd(summary.report.outstanding)} outstanding · current balance</small>
 </span>
 </Link>
-<Link className="admin-attention" to="/admin/surveys">
+<Link className="admin-attention" to="/admin/survey-lab">
 <span className="admin-count">{pending.surveys}</span>
 <span>
 <strong>Admin-browser survey drafts</strong>
@@ -455,42 +454,6 @@ function Collections() {
 </tr>)}</tbody>
 </table>
 </div>{!data.cash.length && <p className="admin-empty">No cash entries recorded.</p>}</Panel>
-</>;
-}
-function Surveys() {
-  const {
-    data
-  } = useWorkspace();
-  return <>
-<div className="admin-metrics">
-<Metric label="Published forms" value={data.surveys.length} detail="Immutable survey versions" />
-<Metric label="Responses" value={data.runs.length} detail="Submitted records" />
-<Metric label="Observations" value={data.observations.length} detail="Competitor market intelligence" />
-</div>
-<Panel title="Survey library" action={<Link className="admin-primary" to="/admin/surveys/new">+ Create survey</Link>}>
-<div className="admin-table-scroll">
-<table className="admin-table">
-<thead>
-<tr>
-<th>Survey</th>
-<th>Published</th>
-<th>Questions</th>
-<th>Responses</th>
-<th>Status</th>
-</tr>
-</thead>
-<tbody>{data.surveys.map(s => <tr key={s.id}>
-<td>{s.title}</td>
-<td>{date(s.created_at)}</td>
-<td>{s.questions.length}</td>
-<td>{data.runs.filter(r => r.version_id === s.id).length}</td>
-<td>
-<Status value="Published" />
-</td>
-</tr>)}</tbody>
-</table>
-</div>{!data.surveys.length && <p className="admin-empty">No published forms yet. Create one when your survey questions are ready.</p>}<Link className="admin-secondary" to="/admin/surveys/observations">View responses & observations</Link>
-</Panel>
 </>;
 }
 function Search() {
@@ -824,13 +787,7 @@ export function AdminWorkspace({
 <Route path="catalog/new" element={<ProductEditor />} />
 <Route path="catalog/edit/:productId" element={<ProductEditor />} />
     <Route path="survey-lab" element={<div className="admin-panel"><SurveyBuildLab /></div>} />
-    <Route path="surveys" element={<Surveys />} />
-<Route path="surveys/new" element={<Panel title="Questions">
-<OwnerAdmin section="Surveys" embedded builderOnly onChanged={refresh} />
-</Panel>} />
-<Route path="surveys/observations" element={<Panel title="Responses & observations">
-<OwnerAdmin section="Observations" embedded onChanged={refresh} />
-</Panel>} />
+    <Route path="surveys/*" element={<Navigate replace to="/admin/survey-lab" />} />
     <Route path="imports" element={<Panel title="Bulk import from a JSON file">
 <OwnerAdmin section="Imports" embedded onChanged={refresh} />
 </Panel>} />

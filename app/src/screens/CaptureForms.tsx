@@ -5,7 +5,7 @@ import type { Outlet } from '../lib/types'
 import { db } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import { soloApi } from '../lib/solo-api'
-import { captureOperation, surveyAnswers } from '../lib/capture'
+import { captureOperation } from '../lib/capture'
 import { openCaptureSession, newSurveyDraft, saveSurveyDraft, queueSurveyDraft, requestCaptureFinish, type CaptureSession, type CaptureDraft, type CaptureReference } from '../lib/capture-store'
 import { cacheCaptureReference } from '../lib/capture-reference'
 import { useRef } from 'react'
@@ -112,11 +112,6 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     setSaved(await db.capture_drafts.where('session_id').equals(session.id).toArray())
     onChanged()
   }
-  function submit(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const values=new FormData(event.currentTarget)
-    void submitWith(()=>surveyAnswers(version!.questions,values))
-  }
   async function submitWith(getAnswers:()=>NonNullable<CaptureDraft['answers']>) {
     if(!draftRef.current || !version || !session || busyRef.current)return
     busyRef.current=true;setBusy(true);setError('')
@@ -192,15 +187,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
               onChange={data=>change({raw_answers:rawFromSurvey(data)})} onComplete={data=>void submitWith(()=>answersFromSurvey(version.questions,data))}
               block={()=>draftRef.current?.brand_id?'':'Choose a competitor first.'} onBlocked={setError} />
           </Suspense>
-        </div> : <form className="form" onSubmit={e=>void submit(e)} key={draft.id}>
-        <fieldset disabled={busy} className="retail-fields form">
-          <label>Competitor brand<select name="brand_id" required value={draft.brand_id} onChange={e=>change({brand_id:e.target.value})}><option value="">Choose competitor</option>{reference.brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-          {version.questions.map(q=><label key={q.id}>{q.label}{q.type==='choice'||q.type==='boolean'
-            ? <select name={'answer:'+q.id} required={q.required} value={draft.raw_answers[q.id]??''} onChange={e=>change({raw_answers:{...draftRef.current!.raw_answers,[q.id]:e.target.value}})}><option value="">Choose</option>{(q.type==='boolean'?['true','false']:q.options??[]).map(v=><option key={v} value={v}>{v==='true'?'Yes':v==='false'?'No':v}</option>)}</select>
-            : <input name={'answer:'+q.id} required={q.required} type={q.type==='number'?'number':'text'} step="any" value={draft.raw_answers[q.id]??''} onChange={e=>change({raw_answers:{...draftRef.current!.raw_answers,[q.id]:e.target.value}})} />}</label>)}
-        </fieldset>
-        <button disabled={busy}>{busy?'Saving…':'Save survey'}</button>
-      </form>}</> : null}
+        </div> : null}</> : null}
     </>}
     {saved.some(d=>!['editing','superseded','cancelled'].includes(d.status)) && <section aria-label="Saved survey status"><h3>Saved surveys</h3><ul className="plain">{saved.filter(d=>!['editing','superseded','cancelled'].includes(d.status)).map(d=><li key={d.id}>
       <strong>{reference?.versions.find(v=>v.id===d.version_id)?.title??'Saved form'}</strong> · {d.status==='synced'?'Synced':d.status==='rejected'?'Needs review':'Waiting to sync'}

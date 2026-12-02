@@ -7,8 +7,7 @@ import {VisitWorkspace} from './VisitWorkspace'
 import {visitRows} from '../lib/visit-workspace'
 import {liveQuery} from 'dexie'
 import {fieldCatalog} from '../lib/catalog'
-import {stagePhoto} from '../lib/attachments'
-import {fieldTable,offlineOwner,cachedFieldRead} from '../lib/offline'
+import {fieldTable,cachedFieldRead} from '../lib/offline'
 import {markOrderTaken,openCaptureSession,requestCaptureFinish} from '../lib/capture-store'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -139,21 +138,20 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
           {tab:'Summary',label:'Summary',icon:'home'},
           {tab:'Payments',label:'Payments',icon:'wallet'},
           {tab:'Survey forms',label:'Surveys',icon:'chart'},
-        ].map(action=><button key={action.tab} type="button" aria-label={action.label} aria-pressed={['Survey forms','Survey'].includes(tab)?action.tab==='Survey forms':tab===action.tab} onClick={()=>setTab(action.tab)}>
+        ].map(action=><button key={action.tab} type="button" aria-label={action.label} aria-pressed={tab===action.tab} onClick={()=>setTab(action.tab)}>
           <MobileIcon name={action.icon} size={22}/><span>{action.label}</span>
         </button>)}
       </nav>
       {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p><InvoicePdfActions invoiceId={confirmation.id}/><Link to={'/orders?invoice='+confirmation.id}>View invoice</Link><button className="link" onClick={()=>setConfirmation(undefined)}>Dismiss</button></section>}
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
       {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone ? toEnglishDigits(retail.owner_phone) : 'Owner phone not recorded'}</p><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
-      {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} /><section className="card survey-observation-link"><h2>Quick market observation</h2><p className="muted">Open the existing one-off competitor observation form.</p><button type="button" onClick={()=>setTab('Survey')}>Open observation</button></section></>}
+      {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} /></>}
       {tab === 'Summary' && <><VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
-      {['Order','Survey'].includes(tab) && visitBusy && <p role="status">Loading visit…</p>}
-      {['Order','Survey'].includes(tab) && visitError && <p className="error" role="alert">{visitError}</p>}
+      {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}
+      {tab === 'Order' && visitError && <p className="error" role="alert">{visitError}</p>}
       {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} reviewBack={reviewBack} onReviewingChange={setOrderReviewing} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onVisitTaken={()=>setVisitRefresh(n=>n+1)} onSurvey={()=>setTab('Survey forms')} />}
-      {tab === 'Survey' && visitId && !visitBusy && !visitError && <SurveyForm key={outletId} outletId={outletId} visitId={visitId} />}
-      {['Order','Survey'].includes(tab) && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
+            {tab === 'Order' && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
     </main>
   )
 }
@@ -403,96 +401,6 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
     {success && <section className="card"><p className="ok-text" role="status">{success}</p>
       <Link className="button primary" to="/orders">View invoices</Link>
       <Link className="button" to={'/admin?invoice=' + savedInvoice}>Collections and reminders</Link></section>}
-  </form>
-}
-
-function SurveyForm({ outletId, visitId }: { outletId: string; visitId: string }) {
-  const [brandId, setBrandId] = useState('')
-  const [productId, setProductId] = useState('')
-  const competitors = useRows(async()=>{
-    const brands=await fieldTable<{id:string;name:string;is_own:boolean;active:boolean}>(db,'survey_brands')
-    const products=await fieldTable<{id:string;brand_id:string;product_line:string;flavour:string}>(db,'solo_competitor_catalog')
-    if(brands&&products)return {brands:brands.filter(b=>!b.is_own&&b.active),products}
-    return cachedFieldRead(db,'competitor-definitions',async()=>{
-      if(!supabase)throw Error('Sync competitor definitions first.')
-      const [b,p]=await Promise.all([supabase.from('survey_brands').select('id,name').eq('is_own',false).eq('active',true),supabase.from('solo_competitor_catalog').select('id,brand_id,product_line,flavour')]);if(b.error||p.error)throw b.error||p.error;return {brands:b.data,products:p.data}
-    })
-  },'competitor-definitions')
-
-  const [kind, setKind] = useState('competitor_price')
-  const [photo, setPhoto] = useState<File>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!supabase || busy) return
-    const form = event.currentTarget
-    const values = new FormData(form)
-    const value = (name: string) => String(values.get(name) ?? '').trim()
-    const promotion = kind === 'promotion'
-    const fields = {
-      currency: 'USD', outlet_id: outletId, visit_id: visitId, kind, brand_id: brandId, product_id: productId,
-      brand: competitors.data?.brands.find(item => item.id === brandId)?.name ?? '',
-      model: competitors.data?.products.find(item => item.id === productId)?.product_line ?? '',
-      price: promotion ? null : Number(value('price')), offer: promotion ? value('offer') : null,
-      available: value('available') ? value('available') === 'true' : null,
-      facings: value('facings') ? Number(value('facings')) : null,
-      shelf_width_cm: value('shelf_width_cm') ? Number(value('shelf_width_cm')) : null,
-    }
-    setBusy(true)
-    setError('')
-    setSuccess('')
-    try {
-      const owner=await offlineOwner(db)
-      const attachment=promotion?photo:undefined
-      const id=crypto.randomUUID()
-      const request={...fields,price:fields.price===null?null:value('price'),photo_path:attachment?owner+'/'+id:null}
-      await stagePhoto(db,owner,id,request,attachment)
-      try{await soloApi(supabase).submitObservation({id,request});setSuccess('Survey uploaded.')}catch{setSuccess('Survey and photo saved on this device. Upload resumes automatically when connected.')}
-      form.reset()
-      setKind('competitor_price')
-      setPhoto(undefined)
-      setProductId('')
-    } catch (failure) {
-      setError(message(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-
-  return <form className="form" onSubmit={(e) => void submit(e)}>
-    <fieldset disabled={busy} className="form retail-fields">
-      <label>Availability<select name="available"><option value="">Unknown</option><option value="true">Available</option><option value="false">Unavailable</option></select></label>
-      <label>Facings<input name="facings" type="number" min="0" step="1" /></label>
-      <label>Shelf width · cm<input name="shelf_width_cm" type="number" min="0" step="0.01" /></label>
-
-      <label>Survey type<select value={kind} onChange={e => { setKind(e.target.value); setPhoto(undefined) }}>
-        <option value="competitor_price">Competitor price</option>
-        <option value="new_brand">New brand</option>
-        <option value="promotion">Current promotion</option>
-      </select></label>
-      <label>Competitor brand<select required value={brandId} onChange={e => { setBrandId(e.target.value); setProductId('') }}>
-        <option value="">Choose competitor</option>
-        {competitors.data?.brands.map(brand => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
-      </select></label>
-      <label>Competitor product<select required value={productId} onChange={e => setProductId(e.target.value)}>
-        <option value="">Choose product</option>
-        {competitors.data?.products.filter(product => product.brand_id === brandId).map(product =>
-          <option key={product.id} value={product.id}>{product.product_line} · {product.flavour}</option>)}
-      </select></label>
-      {competitors.error && <p className="error" role="alert">{competitors.error}</p>}
-      {competitors.data?.brands.length === 0 && <p className="muted">Add approved competitor definitions in owner tools before surveying.</p>}
-      {kind === 'promotion' ? <>
-        <label>Offer<input name="offer" required maxLength={1000} /></label>
-        <label>Offer photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setPhoto(e.target.files?.[0])} /></label>
-      </> : <label>Price in USD<input name="price" type="number" required min="0" step="0.01" /></label>}
-      <button className="primary">{busy ? 'Submitting…' : 'Submit survey'}</button>
-    </fieldset>
-    {error && <p className="error" role="alert">{error}</p>}
-    {success && <p className="ok-text" role="status">{success}</p>}
   </form>
 }
 
