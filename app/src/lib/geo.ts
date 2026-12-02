@@ -1,3 +1,4 @@
+import { toEnglishDigits } from './digits'
 import type { Outlet } from './types'
 
 /** Distance in metres between two GPS points. */
@@ -36,7 +37,7 @@ export function likelyDuplicates(
     .filter(({ o, distance_m }) => {
       const other = normName(o.retail_name)
       const similar = other === name || (other.length >= 4 && name.length >= 4 && (other.includes(name) || name.includes(other)))
-      const samePhone = Boolean(candidate.owner_phone) && o.owner_phone === candidate.owner_phone
+      const samePhone = Boolean(candidate.owner_phone) && toEnglishDigits(o.owner_phone ?? '') === toEnglishDigits(candidate.owner_phone ?? '')
       return (similar && distance_m <= radiusM) || samePhone
     })
     .map(({ o, distance_m }) => ({ id: o.id, retail_name: o.retail_name, distance_m }))

@@ -1,3 +1,4 @@
+import {toEnglishDigits} from '../lib/digits'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db } from '../lib/db'
@@ -22,7 +23,7 @@ export function Outlets({ version }: { version: number }) {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return outlets
-    return outlets.filter((o) => o.retail_name.toLowerCase().includes(q) || o.area.toLowerCase().includes(q) || (o.owner_phone ?? '').includes(q))
+    return outlets.filter((o) => o.retail_name.toLowerCase().includes(q) || o.area.toLowerCase().includes(q) || toEnglishDigits(o.owner_phone ?? '').includes(toEnglishDigits(q)))
   }, [outlets, query])
 
   return (

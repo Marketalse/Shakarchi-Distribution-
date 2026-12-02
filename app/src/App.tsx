@@ -8,6 +8,7 @@ import { Outlets } from './screens/Outlets'
 import { NewOutlet } from './screens/NewOutlet'
 import { RetailDetail } from './screens/BasicRetail'
 import { Orders } from './screens/OwnerPages'
+import { CollectPayment } from './screens/CollectPayment'
 import { Visit } from './screens/Visit'
 import { MobileIcon } from './screens/MobileIcon'
 import { MobileOverview } from './screens/MobileOverview'
@@ -17,6 +18,7 @@ import { NewPassword } from './screens/NewPassword'
 
 import { FieldAccount } from './screens/FieldAccount'
 import { AdminHandoff } from './screens/AdminHandoff'
+import { oneOfEach } from './lib/sync-message'
 
 export default function App() {
   const { session, offlineOwnerId, recovering, finishRecovery } = useSession()
@@ -27,6 +29,7 @@ export default function App() {
   const title = pathname === '/reports' ? 'Reports' : pathname === '/dashboard' ? 'Overview'
     : pathname === '/orders' ? 'Orders'
     : pathname === '/me' ? 'Me'
+    : pathname.startsWith('/collect/') ? 'Record payment'
     : pathname.startsWith('/admin') ? 'Admin website'
     : pathname === '/outlets/new' ? 'New client'
     : pathname.startsWith('/retails/') ? 'Retail Details'
@@ -54,7 +57,7 @@ export default function App() {
         </button>}
       </header>}
       {access.allowed && (!sync.online || Boolean(sync.error)) && <p role="status" className="muted">Saved data is available on this device; balances may be from the last sync. Submitted work uploads automatically when connected.</p>}
-      {access.allowed && sync.error && <p className="error" role="alert">Sync paused: {sync.error}. Pending records are retained.</p>}
+      {access.allowed && sync.error && <p className="error" role="alert">Sync paused: {oneOfEach(sync.error)}. Pending records are retained.</p>}
       {session === undefined && !offlineOwnerId ? <main><p role="status">Loading your workspace…</p></main>
         : !repId ? <Login />
         : recovering ? <NewPassword onDone={finishRecovery} />
@@ -66,6 +69,7 @@ export default function App() {
           <Route path="/rate" element={access.allowed ? <RateUpdate onSaved={() => void sync.refresh()} /> : <main><p role="alert">Owner access required to update the exchange rate.</p></main>} />
           <Route path="/reports" element={<AdminHandoff path="/admin" />} />
           <Route path="/orders" element={<Orders />} />
+          <Route path="/collect/:invoiceId" element={<CollectPayment onSaved={() => void sync.refresh()} />} />
           <Route path="/me" element={<FieldAccount />} />
           <Route path="/admin/*" element={<AdminHandoff />} />
           <Route path="/retails/:outletId" element={<RetailDetail version={sync.version + sync.pending} ownerId={repId} onCaptureChanged={() => void sync.refresh()} onSyncRequested={sync.syncNow} />} />

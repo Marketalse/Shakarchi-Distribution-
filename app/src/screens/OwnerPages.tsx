@@ -1,5 +1,7 @@
+import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {RetailTag} from './RetailTag'
+import {BackButton} from './BackButton'
 import {invoiceRetailReference} from '../lib/retail-reference'
 import type {Outlet} from '../lib/types'
 import {liveQuery} from 'dexie'
@@ -8,9 +10,9 @@ import {fieldTable} from '../lib/offline'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MobileIcon } from './MobileIcon'
-import { dispatchNote, invoiceItem, invoiceQuantity, invoiceUnit, invoiceSellingPrice, type ProductSnapshot } from '../lib/invoice-display'
+import { invoiceItem, invoiceQuantity, invoiceUnit, invoiceSellingPrice, type ProductSnapshot } from '../lib/invoice-display'
 import '../invoice.css'
-import { formatUsd, formatIqdRate, invoiceIqd, type FxVersion } from '../lib/money'
+import { formatUsd, invoiceIqd, usdToIqd, type FxVersion } from '../lib/money'
 import { supabase } from '../lib/supabase'
 
 type Invoice = {
@@ -40,6 +42,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
   const [rates, setRates] = useState<FxVersion[]>()
   useEffect(() => { const sub = liveQuery(() => fieldTable<FxVersion>(db, 'fx_rate_versions')).subscribe({ next: setRates, error: () => setRates(undefined) }); return () => sub.unsubscribe() }, [])
   const iqd = selected && rates ? invoiceIqd(selected.total, selected.created_at, rates) : undefined
+  const remainingIqd = (() => { try { return iqd && selected ? usdToIqd(selected.outstanding, iqd.rate) : undefined } catch { return undefined } })()
   const lines=lineState?.id===selected?.id ? lineState?.rows : undefined
   const lineError=lineState?.id===selected?.id ? lineState?.error : undefined
   const logo=import.meta.env.VITE_COMPANY_LOGO_URL as string | undefined
@@ -108,25 +111,11 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
     }
   }
 
-  async function copyDispatchNote() {
-    if (!selected || !lines?.length) { setError('Invoice items are not ready to copy.'); return }
-    const client=retails.find(row=>row.id===selected.outlet_id)
-    const store=selected.recipient_snapshot?.name || lineState?.clientName || client?.retail_name || 'Store name not recorded'
-    const phone=client?.owner_phone?.trim() || 'Not recorded'
-    const location=client?.address?.trim() || [client?.area,client?.province].filter(Boolean).join(', ') || 'Not recorded'
-    const text=dispatchNote({store,phone,location},lines)
-    try {
-      if (!navigator.clipboard?.writeText) throw Error('Clipboard access is unavailable in this browser.')
-      await navigator.clipboard.writeText(text)
-      setNotice('Dispatch note copied.'); setError('')
-    } catch(failure) { setError(fail(failure)) }
-  }
-
   const shown = invoices?.filter(invoice => filter === 'All orders' || Number(invoice.outstanding) > 0)
 
   return <main>
     {selected ? <>
-      <button className="link" onClick={() => { setSelected(undefined);setParams({}); setLineState(undefined); setNotice('') }}>Back to orders</button>
+      <div className="detail-heading"><BackButton label="Back to orders" onClick={() => { setSelected(undefined);setParams({}); setLineState(undefined); setNotice('') }} /></div>
       <p><RetailTag {...invoiceRetailReference(selected,retails)}/></p>
       <section className="invoice-paper invoice-receipt" aria-label="Invoice receipt">
         <header className="invoice-brand">{logo && <img src={logo} alt="Shakarchi Distribution logo" onError={event=>{event.currentTarget.hidden=true}} />}<strong>Shakarchi Distribution</strong></header>
@@ -134,16 +123,15 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
         <div className="invoice-recipient"><small className="muted">Bill to</small><h3>{selected.recipient_snapshot?.name || (lineState?.id===selected.id && lineState.clientName) || 'Client name unavailable'}</h3><p className="muted">{day(selected.created_at)}</p></div>
         {!lines ? lineError ? <p>Invoice items could not be loaded.</p> : <p role="status">Loading invoice…</p> : <table className="invoice-items"><caption className="sr-only">Receipt item details in USD</caption><thead><tr><th>Item</th><th>Brand · type</th><th>Unit price · USD</th><th>Qty</th><th>Amount · USD</th></tr></thead><tbody>{lines.map(line=>{const item=invoiceItem(line.product_snapshot);return <tr key={line.id}><td data-label="Item">{item.name}</td><td data-label="Brand · type">{[item.brand,item.mode].filter(Boolean).join(' · ')||'—'}</td><td data-label="Unit price · USD">{money(invoiceSellingPrice(line.product_snapshot,line.unit_price))}{invoiceUnit(line.product_snapshot)}</td><td data-label="Qty">{invoiceQuantity(line.product_snapshot,line.quantity)}</td><td data-label="Amount · USD">{money(line.line_total)}</td></tr>})}</tbody></table>}
         <div className="invoice-totals" aria-label="Invoice amounts">
-          <div className="invoice-amount-line"><span>Requested amount</span><strong>{money(selected.total)}</strong></div>
-          {iqd && <div className="invoice-amount-line invoice-iqd"><span>≈ IQD equivalent</span><strong>{iqd.iqd} IQD</strong></div>}
-          <p className="muted invoice-iqd-note">{!rates ? 'IQD equivalent not loaded on this phone yet. Sync to load exchange rates.' : iqd ? `At ${formatIqdRate(iqd.rate)}, the rate in force on ${day(selected.created_at)}. Indicative only; the USD amount is the amount due.` : 'No exchange rate was recorded for this invoice date, so no IQD figure is shown.'}</p>
+          <div className="invoice-amount-line"><span>Total Order :</span><strong>{money(selected.total)}</strong></div>
+          {iqd && <div className="invoice-amount-line invoice-iqd"><span>Total IQD :</span><strong>{iqd.iqd} IQD</strong></div>}
           <div className="invoice-amount-line"><span>Collected to date</span><strong>{money(selected.collected)}</strong></div>
-          <div className="invoice-amount-line invoice-remaining"><span>Remaining debt</span><strong>{money(selected.outstanding)}</strong></div>
+          <div className="invoice-amount-line invoice-remaining"><span>Remaining Debt :</span><strong>{money(selected.outstanding)}</strong></div>
+          {remainingIqd && <div className="invoice-amount-line invoice-iqd"><span>Remaining IQD :</span><strong>{remainingIqd} IQD</strong></div>}
         </div>
       </section>
       <div className="invoice-share-row"><InvoicePdfActions invoiceId={selected.id} compact/><button type="button" onClick={() => void share()}>Share text summary</button></div>
-      <div className="invoice-dispatch-actions"><button type="button" className="icon-button dispatch-copy-button" aria-label="Copy dispatch note" title="Copy dispatch note" disabled={!lines?.length} onClick={() => void copyDispatchNote()}><MobileIcon name="box" size={20}/></button></div>
-      {['Unpaid','Partially paid'].includes(selected.payment_status) && <Link className="button primary invoice-collect-action" to={'/admin/collections?invoice='+selected.id}>Record payment</Link>}
+      {['Unpaid','Partially paid'].includes(selected.payment_status) && <Link className="button primary invoice-collect-action" to={'/collect/'+selected.id}>Record payment</Link>}
       {embedded&&<Link className="button" to={(embedded?'/admin/collections?invoice=':'/admin?invoice=') + selected.id}>Manage collections and reminders</Link>}
     </> : <>
       <nav className="retail-tabs" aria-label="Order list">
@@ -190,10 +178,10 @@ export function OwnerProfile({ userId, embedded=false, onChanged }: { userId: st
     if (!name) { setError('Enter your full name.'); return }
     setBusy(true); setError(''); setNotice('')
     const { error } = await supabase.from('profiles').update({
-      full_name: name, phone: String(data.get('phone') || '').trim() || null,
+      full_name: name, phone: toEnglishDigits(String(data.get('phone') || '').trim()) || null,
     }).eq('id', userId)
     if (error) setError(error.message)
-    else {setProfile({full_name:name,phone:String(data.get('phone')||'').trim()||null});setNotice('Profile updated.');onChanged?.()}
+    else {setProfile({full_name:name,phone:toEnglishDigits(String(data.get('phone')||'').trim())||null});setNotice('Profile updated.');onChanged?.()}
     setBusy(false)
   }
   return <main>
@@ -201,7 +189,7 @@ export function OwnerProfile({ userId, embedded=false, onChanged }: { userId: st
     {!profile && !error && <p role="status">Loading profile…</p>}
     {profile && <details className="profile-editor" open={embedded || undefined}><summary><MobileIcon name="edit" size={22} />Edit profile</summary><form className="form" onSubmit={event => void save(event)}>
       <label>Full name<input name="name" defaultValue={profile.full_name} autoComplete="name" required /></label>
-      <label>Phone<input name="phone" type="tel" defaultValue={profile.phone ?? ''} autoComplete="tel" /></label>
+      <label>Phone<input name="phone" type="tel" defaultValue={toEnglishDigits(profile.phone ?? '')} autoComplete="tel" /></label>
       <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
     </form></details>}
     {!embedded && <div className="profile-links">

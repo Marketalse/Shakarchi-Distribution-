@@ -1,3 +1,4 @@
+import {toEnglishDigits} from '../lib/digits'
 import {ProductImageEditor} from './ProductImageEditor';
 import {RetailTag} from './RetailTag'
 import {retailReference,invoiceRetailReference,paymentRetailReference} from '../lib/retail-reference'
@@ -28,6 +29,7 @@ import { OwnerAdmin } from './OwnerAdmin';
 import { ServiceAreas } from './ServiceAreas';
 import '../admin.css';
 import { fieldWebsite } from '../lib/app-links';
+import { oneOfEach } from '../lib/sync-message';
 type Workspace = {
   data: AdminData;
   userId: string;
@@ -293,7 +295,7 @@ function ClientDirectory() {
   const balances = new Map<string, string[]>();
   const byClient = new Map<string, AdminInvoice[]>();
   data.invoices.forEach(i => { balances.set(i.outlet_id, [...(balances.get(i.outlet_id) ?? []), String(i.outstanding)]); byClient.set(i.outlet_id, [...(byClient.get(i.outlet_id) ?? []), i]) });
-  const shown = data.clients.filter(c => [c.retail_name, c.area, c.province, c.owner_phone ?? ''].some(v => v.toLowerCase().includes(query.trim().toLowerCase())));
+  const shown = data.clients.filter(c => [c.retail_name, c.area, c.province, toEnglishDigits(c.owner_phone ?? '')].some(v => v.toLowerCase().includes(toEnglishDigits(query.trim()).toLowerCase())));
   async function openClient(client: AdminData['clients'][number]) {
     try {
       const queued = await db.outbox.where('table').equals('outlets').filter(row => row.row_id === client.id).count();
@@ -794,7 +796,7 @@ export function AdminWorkspace({
 <h1>{heading[0]}</h1>
 <p>{heading[1]}</p>
 </div>{location.pathname === '/admin/clients' && <Link className="admin-primary" to="/admin/clients/new">+ New client</Link>}{segment === 'orders' && <Link className="admin-secondary" to="/admin/clients">Choose client for a new order →</Link>}</div>
-   {syncError && <p role="alert" className="error">Sync paused: {syncError}. Pending records are retained.</p>}{error && <div className="admin-error" role="alert">Could not refresh admin data: {error} <button onClick={refresh}>Retry</button>{data && <small>Showing the last successful load from {date(data.loadedAt)}.</small>}</div>}
+   {syncError && <p role="alert" className="error">Sync paused: {oneOfEach(syncError)}. Pending records are retained.</p>}{error && <div className="admin-error" role="alert">Could not refresh admin data: {error} <button onClick={refresh}>Retry</button>{data && <small>Showing the last successful load from {date(data.loadedAt)}.</small>}</div>}
    <RejectedRequests userId={userId} onDiscarded={() => void sync()} />{!data ? loading ? <p role="status">Loading your workspace…</p> : null : <WorkspaceContext.Provider value={{
         data,
         userId,
