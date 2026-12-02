@@ -374,7 +374,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="7" rx="1"/><rect x="13.5" y="4" width="7" height="7" rx="1"/><rect x="3.5" y="13" width="7" height="7" rx="1"/><rect x="13.5" y="13" width="7" height="7" rx="1"/></svg>
           </button>
         </div></div>
-        <p className="muted catalog-help">Use −/+ in ½ Pack steps.{productModes.length > 1 && ' Tap the selected product type again to show all types.'}</p>
+        <p className="muted catalog-help">Use −/+ to add 0.5 Pack at a time.{productModes.length > 1 && ' Tap the selected product type again to show all types.'}</p>
         <div className={'catalog-cards '+layout}>
         {visibleProducts?.map(item => <div className="card sku-row" key={item.id}>
           <div className="product-tags"><span>{brandOf(item)}</span><span>{catalogMode(item.product_line)||'Type not set'}</span><span title="Inventory quantities are not tracked yet">Stock not tracked</span></div><ProductImage path={item.image_path} label={skuOf(item)}/>
