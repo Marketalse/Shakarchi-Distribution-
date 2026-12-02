@@ -6,6 +6,7 @@ import {
   QUESTION_TYPES, MAX_QUESTIONS, competitorStarter, emptyQuestion, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson,
   type BuilderQuestion, type QuestionType, type SurveyDefinition, type SurveyStatus,
 } from '../lib/survey-definition'
+import { SurveyResponses } from './SurveyResponses'
 import '../survey-lab.css'
 
 const SurveyPreview = lazy(() => import('./SurveyPreview'))
@@ -97,7 +98,7 @@ export function SurveyBuildLab() {
 
     {tab === 'Builder' && editing && <Builder key={editing.templateId ?? 'new'} initial={editing} onSaved={async (id) => { await load(); setEditing(e => e && { ...e, templateId: id }) }} onPublished={async () => { await load(); setEditing(undefined); setTab('Surveys'); setNotice('Published. Phones show the new version after their next sync.') }} />}
 
-    {tab === 'Responses' && <p className="admin-subtle">Responses are added in the next step of the rebuild.</p>}
+    {tab === 'Responses' && <SurveyResponses templates={templates} />}
   </section>
 }
 
