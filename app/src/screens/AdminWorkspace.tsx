@@ -28,6 +28,7 @@ import { OwnerAdmin } from './OwnerAdmin';
 import { ServiceAreas } from './ServiceAreas';
 import '../admin.css';
 import { fieldWebsite } from '../lib/app-links';
+import { oneOfEach } from '../lib/sync-message';
 type Workspace = {
   data: AdminData;
   userId: string;
@@ -794,7 +795,7 @@ export function AdminWorkspace({
 <h1>{heading[0]}</h1>
 <p>{heading[1]}</p>
 </div>{location.pathname === '/admin/clients' && <Link className="admin-primary" to="/admin/clients/new">+ New client</Link>}{segment === 'orders' && <Link className="admin-secondary" to="/admin/clients">Choose client for a new order →</Link>}</div>
-   {syncError && <p role="alert" className="error">Sync paused: {syncError}. Pending records are retained.</p>}{error && <div className="admin-error" role="alert">Could not refresh admin data: {error} <button onClick={refresh}>Retry</button>{data && <small>Showing the last successful load from {date(data.loadedAt)}.</small>}</div>}
+   {syncError && <p role="alert" className="error">Sync paused: {oneOfEach(syncError)}. Pending records are retained.</p>}{error && <div className="admin-error" role="alert">Could not refresh admin data: {error} <button onClick={refresh}>Retry</button>{data && <small>Showing the last successful load from {date(data.loadedAt)}.</small>}</div>}
    <RejectedRequests userId={userId} onDiscarded={() => void sync()} />{!data ? loading ? <p role="status">Loading your workspace…</p> : null : <WorkspaceContext.Provider value={{
         data,
         userId,

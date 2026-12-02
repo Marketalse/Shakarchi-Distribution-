@@ -17,6 +17,7 @@ import { NewPassword } from './screens/NewPassword'
 
 import { FieldAccount } from './screens/FieldAccount'
 import { AdminHandoff } from './screens/AdminHandoff'
+import { oneOfEach } from './lib/sync-message'
 
 export default function App() {
   const { session, offlineOwnerId, recovering, finishRecovery } = useSession()
@@ -54,7 +55,7 @@ export default function App() {
         </button>}
       </header>}
       {access.allowed && (!sync.online || Boolean(sync.error)) && <p role="status" className="muted">Saved data is available on this device; balances may be from the last sync. Submitted work uploads automatically when connected.</p>}
-      {access.allowed && sync.error && <p className="error" role="alert">Sync paused: {sync.error}. Pending records are retained.</p>}
+      {access.allowed && sync.error && <p className="error" role="alert">Sync paused: {oneOfEach(sync.error)}. Pending records are retained.</p>}
       {session === undefined && !offlineOwnerId ? <main><p role="status">Loading your workspace…</p></main>
         : !repId ? <Login />
         : recovering ? <NewPassword onDone={finishRecovery} />

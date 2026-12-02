@@ -10,6 +10,7 @@ import { cacheCaptureReference } from '../lib/capture-reference'
 import { useRef } from 'react'
 import { useServiceAreas } from '../lib/useServiceAreas'
 import { areaChoices } from '../lib/service-areas'
+import { OUTLET_TYPES } from '../lib/config'
 import { liveQuery } from 'dexie'
 
 export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Outlet; onSaved: () => void; hideHeading?:boolean }) {
@@ -41,7 +42,9 @@ export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Out
   return <form className="form" onSubmit={event => void save(event)} key={retail.updated_at}>
     {!hideHeading&&<h2>Client profile</h2>}
     {(['retail_name', 'owner_name', 'owner_phone', 'area', 'outlet_type', 'address'] as const).map(key =>
-      <label key={key}>{key.replaceAll('_', ' ').replace(/^./,letter=>letter.toUpperCase())}<input name={key} defaultValue={retail[key] ?? ''} required={['retail_name', 'province', 'area', 'outlet_type'].includes(key)} /></label>)}
+      key === 'outlet_type'
+        ? <label key={key}>Outlet type<select name="outlet_type" defaultValue={retail.outlet_type ?? ''} required><option value="" disabled>Choose outlet type</option>{[...OUTLET_TYPES, ...(retail.outlet_type && !(OUTLET_TYPES as readonly string[]).includes(retail.outlet_type) ? [retail.outlet_type] : [])].map(x => <option key={x}>{x}</option>)}</select></label>
+        : <label key={key}>{key.replaceAll('_', ' ').replace(/^./,letter=>letter.toUpperCase())}<input name={key} defaultValue={retail[key] ?? ''} required={['retail_name', 'province', 'area', 'outlet_type'].includes(key)} /></label>)}
     <label>Service area<select name="province" defaultValue={retail.province} required>{areaChoices(areas,retail.province).map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
     <button type="button" className="link optional-contact" aria-expanded={optionalContact} aria-controls="edit-staff-contact" onClick={() => setOptionalContact(value => !value)}>{optionalContact ? 'Hide optional contact' : '+ Optional contact'}</button>
     <div id="edit-staff-contact" className="form" hidden={!optionalContact}>
