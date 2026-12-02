@@ -1,0 +1,23 @@
+/* Survey Build Lab (admin). Uses the portal's own tokens where they exist. */
+.survey-lab-tabs { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+.survey-lab-tabs button { min-height:40px; padding:0 18px; border-radius:999px; border:1px solid #e1e5eb; background:#fff; font-weight:600; cursor:pointer; }
+.survey-lab-tabs button[aria-pressed=true] { background:var(--ink,#1d2a44); color:#fff; border-color:var(--ink,#1d2a44); }
+.survey-lab-panel { background:#fff; border-radius:20px; padding:24px; display:grid; gap:14px; }
+.survey-lab-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.survey-lab-actions button, .survey-lab-row-actions button { min-height:40px; padding:0 16px; border-radius:12px; border:1px solid #e1e5eb; background:#fff; font-weight:600; cursor:pointer; }
+.survey-lab-actions .admin-primary { background:var(--lime,#c8f04a); color:var(--ink,#1d2a44); border-color:transparent; }
+.survey-lab-actions button:disabled { opacity:.5; cursor:not-allowed; }
+.survey-lab-row-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.survey-lab-notice { background:#f1f7e0; border-radius:12px; padding:10px 14px; margin:0; }
+.survey-status { display:inline-block; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600; }
+.survey-status-draft { background:#fff3d6; color:#8a5a00; } .survey-status-published { background:#e3f6e3; color:#1f6b2a; } .survey-status-archived { background:#eceff3; color:#556070; }
+.survey-builder label { display:grid; gap:6px; font-size:13px; font-weight:600; }
+.survey-builder input:not([type=checkbox]), .survey-builder textarea, .survey-builder select { font:inherit; padding:10px 12px; border:1px solid #e1e5eb; border-radius:12px; background:#f7f8fa; }
+.survey-questions { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+.survey-question { border:1px solid #e1e5eb; border-radius:16px; padding:14px; display:grid; gap:10px; }
+.survey-question-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.survey-question-head button { min-height:34px; padding:0 12px; border-radius:10px; border:1px solid #e1e5eb; background:#fff; cursor:pointer; margin-left:6px; }
+.survey-question-head button:disabled { opacity:.4; cursor:not-allowed; }
+.survey-required { display:flex !important; grid-auto-flow:column; align-items:center; justify-content:start; gap:8px !important; }
+.survey-problems { margin:0; padding:10px 14px 10px 30px; background:#fdecec; border-radius:12px; color:#8a1f1f; font-size:13px; }
+.survey-preview { border:1px dashed #cfd5de; border-radius:16px; padding:8px; max-width:420px; background:#fff; }

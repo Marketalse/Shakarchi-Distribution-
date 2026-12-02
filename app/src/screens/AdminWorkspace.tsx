@@ -27,6 +27,7 @@ import { NewOutlet } from './NewOutlet';
 import { Orders, OwnerProfile } from './OwnerPages';
 import { OwnerAdmin } from './OwnerAdmin';
 import { ServiceAreas } from './ServiceAreas';
+import { SurveyBuildLab } from './SurveyBuildLab';
 import '../admin.css';
 import { fieldWebsite } from '../lib/app-links';
 import { oneOfEach } from '../lib/sync-message';
@@ -59,6 +60,7 @@ const descriptions: Record<string, [string, string]> = {
   collections: ['Collections', 'A focused workspace for payment follow-up.'],
   catalog: ['Catalog', 'Your existing product and brand records.'],
   surveys: ['Surveys & observations', 'Published forms and competitor intelligence.'],
+  'survey-lab': ['Survey Build Lab', 'Build, preview and publish surveys, and review responses.'],
   imports: ['Bulk import', 'Add many brands, products or competitor price notes at once from a JSON file. Check the preview before applying.'],
   areas: ['Service areas', 'Manage active choices for new client capture.'],
   settings: ['Workspace settings', 'Owner profile and manual exchange rates.'],
@@ -821,6 +823,7 @@ export function AdminWorkspace({
 <Route path="catalog" element={<Catalog />} />
 <Route path="catalog/new" element={<ProductEditor />} />
 <Route path="catalog/edit/:productId" element={<ProductEditor />} />
+    <Route path="survey-lab" element={<div className="admin-panel"><SurveyBuildLab /></div>} />
     <Route path="surveys" element={<Surveys />} />
 <Route path="surveys/new" element={<Panel title="Questions">
 <OwnerAdmin section="Surveys" embedded builderOnly onChanged={refresh} />
