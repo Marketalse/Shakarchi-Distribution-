@@ -1,11 +1,11 @@
 -- Check script for migration 018 (Survey Build Lab). Run it in the Supabase SQL editor AFTER applying 018.
 -- It creates test data inside ONE transaction and ends with ROLLBACK, so nothing is saved.
 -- Result: a NOTICE "ALL 10 CHECKS PASSED", or an error that names the failing check.
--- Needs at least one outlet, one active competitor brand with one active product (already true in production).
+-- Needs at least one outlet and one active competitor brand. A competitor product is used when one exists (production has none yet).
 begin;
 do $$
 declare
-  owner uuid; outlet uuid; brand uuid; prod uuid; own_brand uuid;
+  owner uuid; outlet uuid; cbrand uuid; prod uuid; own_brand uuid;
   tpl uuid; v1 uuid; v2 uuid; visit uuid; run uuid; n int;
   def jsonb:='{"title":"Check","elements":[
     {"type":"text","name":"price","title":"Price","isRequired":true,"inputType":"number"},
@@ -16,10 +16,10 @@ declare
 begin
   select id into owner from public.profiles order by created_at limit 1;
   select id into outlet from public.outlets limit 1;
-  select b.id,p.id into brand,prod from public.survey_brands b join public.products p on p.brand_id=b.id
-    where not b.is_own and b.active and not p.is_own_brand and p.active limit 1;
+  select id into cbrand from public.survey_brands where not is_own and active order by name limit 1;
+  select id into prod from public.products where brand_id=cbrand and not is_own_brand and active limit 1; -- may be null until the competitor catalog is imported
   select id into own_brand from public.survey_brands where is_own limit 1;
-  if owner is null or outlet is null or brand is null then raise exception 'SETUP: need a profile, an outlet and an active competitor product'; end if;
+  if owner is null or outlet is null or cbrand is null then raise exception 'SETUP: need a profile, an outlet and an active competitor brand'; end if;
   perform set_config('request.jwt.claim.sub',owner::text,true);
   perform set_config('request.jwt.claims',json_build_object('sub',owner,'role','authenticated')::text,true);
 
@@ -41,20 +41,20 @@ begin
   if (public.publish_solo_survey_draft(v2,jsonb_build_object('template_id',tpl))->>'version_no')::int<>2 then raise exception 'CHECK 5 failed: version 2'; end if;
   -- 6 answering the old version is refused (archived)
   visit:=gen_random_uuid();
-  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v1,'outlet_id',outlet,'visit_id',visit,'brand_id',brand,'product_id',prod,'answers','{"price":5,"available":true}'::jsonb)); exception when others then failed:=true; end;
+  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v1,'outlet_id',outlet,'visit_id',visit,'brand_id',cbrand,'product_id',prod,'answers','{"price":5,"available":true}'::jsonb)); exception when others then failed:=true; end;
   if not failed then raise exception 'CHECK 6 failed: archived version accepted'; end if;
   -- 7 a valid answer on the current version is stored with its version, competitor, product and user
   run:=gen_random_uuid();
-  perform public.submit_solo_survey_v2(run,jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',brand,'product_id',prod,'answers','{"price":5.5,"available":true,"size":"L","seen":"2026-12-01"}'::jsonb));
-  select count(*) into n from public.survey_runs where id=run and version_id=v2 and brand_id=brand and product_id=prod and created_by=owner and status='submitted';
+  perform public.submit_solo_survey_v2(run,jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',cbrand,'product_id',prod,'answers','{"price":5.5,"available":true,"size":"L","seen":"2026-12-01"}'::jsonb));
+  select count(*) into n from public.survey_runs where id=run and version_id=v2 and brand_id=cbrand and product_id is not distinct from prod and created_by=owner and status='submitted';
   if n<>1 then raise exception 'CHECK 7 failed: response not stored correctly'; end if;
   -- 8 a missing required answer is refused
-  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',brand,'product_id',prod,'answers','{"available":true}'::jsonb)); exception when others then failed:=true; end;
+  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',cbrand,'product_id',prod,'answers','{"available":true}'::jsonb)); exception when others then failed:=true; end;
   if not failed then raise exception 'CHECK 8 failed: missing required answer accepted'; end if;
   -- 9 a choice that is not offered and a bad date are refused
-  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',brand,'product_id',prod,'answers','{"price":5,"available":true,"size":"XL"}'::jsonb)); exception when others then failed:=true; end;
+  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',cbrand,'product_id',prod,'answers','{"price":5,"available":true,"size":"XL"}'::jsonb)); exception when others then failed:=true; end;
   if not failed then raise exception 'CHECK 9a failed: wrong choice accepted'; end if;
-  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',brand,'product_id',prod,'answers','{"price":5,"available":true,"seen":"2026-13-40"}'::jsonb)); exception when others then failed:=true; end;
+  failed:=false; begin perform public.submit_solo_survey_v2(gen_random_uuid(),jsonb_build_object('version_id',v2,'outlet_id',outlet,'visit_id',visit,'brand_id',cbrand,'product_id',prod,'answers','{"price":5,"available":true,"seen":"2026-13-40"}'::jsonb)); exception when others then failed:=true; end;
   if not failed then raise exception 'CHECK 9b failed: bad date accepted'; end if;
   -- 10 our own brand is refused as a survey target
   if own_brand is not null then
