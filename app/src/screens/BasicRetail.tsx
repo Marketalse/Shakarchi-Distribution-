@@ -133,6 +133,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
     <main className={tab === 'Order' ? 'retail-detail order-detail' : 'retail-detail'}>
       <div className="detail-heading"><BackButton label={backLabel} onClick={goBack} /></div>
       <section className="card client-heading" hidden={tab === 'Order'}><span className="client-avatar"><MobileIcon name="shop" /></span><div><h1>{retail.retail_name}</h1><p className="muted">{retail.area}</p></div><StoreNavigation retail={retail} disclosure /></section>
+      {['Summary','Payments'].includes(tab) && <button type="button" className="primary wide" onClick={() => setTab('Order')}>New order</button>}
       <nav className="retail-action-nav" aria-label="Client workspace">
         {[
           {tab:'Summary',label:'Summary',icon:'home'},
