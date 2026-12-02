@@ -1,3 +1,4 @@
+import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {clientDebt} from '../lib/invoice-display'
 import {catalogMode} from '../lib/catalog-display'
@@ -10,7 +11,8 @@ import {stagePhoto} from '../lib/attachments'
 import {fieldTable,offlineOwner,cachedFieldRead} from '../lib/offline'
 import {openCaptureSession,requestCaptureFinish} from '../lib/capture-store'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { BackButton } from './BackButton'
 import { db } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import { formatUsd, formatUsdSummary, formatIqdRate, sumUsd, usdCents } from '../lib/money'
@@ -76,6 +78,16 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
   const { outletId } = useParams()
   const [routeParams]=useSearchParams()
   const [tab, setTab] = useState(routeParams.get('action')==='order'?'Order':routeParams.get('action')==='survey'?'Survey forms':'Summary')
+  const navigate = useNavigate()
+  const [orderReviewing, setOrderReviewing] = useState(false)
+  const [reviewBack, setReviewBack] = useState(0)
+  // One back button, always one step back: cart review -> products -> retail details -> all stores
+  const backLabel = tab === 'Order' && orderReviewing ? 'Back to products' : tab === 'Summary' ? 'Back to all stores' : 'Back to retail details'
+  const goBack = () => {
+    if (tab === 'Order' && orderReviewing) setReviewBack(n => n + 1)
+    else if (tab !== 'Summary') setTab('Summary')
+    else navigate('/')
+  }
   const [confirmation,setConfirmation]=useState<{id:string;number:number}>()
   const [surveyPrompt,setSurveyPrompt]=useState(false)
   const [visitId, setVisitId] = useState('')
@@ -115,7 +127,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
 
   return (
     <main className={tab === 'Order' ? 'retail-detail order-detail' : 'retail-detail'}>
-      <div className="detail-heading">{tab !== 'Summary' && <button className="link" onClick={() => setTab('Summary')}>← Retail details</button>}<Link to="/">All stores</Link></div>
+      <div className="detail-heading"><BackButton label={backLabel} onClick={goBack} /></div>
       <section className="card client-heading" hidden={tab === 'Order'}><span className="client-avatar"><MobileIcon name="shop" /></span><div><h1>{retail.retail_name}</h1><p className="muted">{retail.area}</p></div><StoreNavigation retail={retail} disclosure /></section>
       <nav className="retail-action-nav" aria-label="Client workspace">
         {[
@@ -128,13 +140,13 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       </nav>
       {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p><InvoicePdfActions invoiceId={confirmation.id}/><Link to={'/orders?invoice='+confirmation.id}>View invoice</Link><button className="link" onClick={()=>setConfirmation(undefined)}>Dismiss</button></section>}
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
-      {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone || 'Owner phone not recorded'}</p><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
+      {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone ? toEnglishDigits(retail.owner_phone) : 'Owner phone not recorded'}</p><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
       {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} /><section className="card survey-observation-link"><h2>Quick market observation</h2><p className="muted">Open the existing one-off competitor observation form.</p><button type="button" onClick={()=>setTab('Survey')}>Open observation</button></section></>}
       {tab === 'Summary' && <><VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {['Order','Survey'].includes(tab) && visitBusy && <p role="status">Loading visit…</p>}
       {['Order','Survey'].includes(tab) && visitError && <p className="error" role="alert">{visitError}</p>}
-      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onSurvey={()=>setTab('Survey forms')} />}
+      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} reviewBack={reviewBack} onReviewingChange={setOrderReviewing} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onSurvey={()=>setTab('Survey forms')} />}
       {tab === 'Survey' && visitId && !visitBusy && !visitError && <SurveyForm key={outletId} outletId={outletId} visitId={visitId} />}
       {['Order','Survey'].includes(tab) && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
     </main>
@@ -166,7 +178,7 @@ function ClientInvoiceHistory({outletId,revision}:{outletId:string;revision:numb
   return <section className="card journey-card"><h2>Customer Journey</h2><p className="muted">Recent invoices</p>{error?<p role="alert">{error}</p>:!data?<p role="status">Loading invoices…</p>:!data.length?<p>No invoices yet.</p>:<table className="invoice-summary"><thead><tr><th>Invoice date</th><th>Invoice amount</th></tr></thead><tbody>{[...data].sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(row=><tr key={row.id}><td>{new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',dateStyle:'medium'}).format(new Date(row.created_at))}</td><td><Link to={'/orders?invoice='+row.id} aria-label={'Open invoice details for '+new Date(row.created_at).toLocaleDateString('en-GB')}>{money(row.total)}</Link></td></tr>)}</tbody></table>}</section>
 }
 
-export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVersion }: { outletId: string; visitId: string; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
+export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVersion,reviewBack=0,onReviewingChange }: { reviewBack?: number; onReviewingChange?: (reviewing: boolean) => void; outletId: string; visitId: string; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
   const [revision, setRevision] = useState(0)
   const catalog = useRows(()=>fieldCatalog(db,supabase),`${revision}:${cacheVersion}`,'catalog')
   const priorBalance = useRows(()=>visitRows<Balance>(db,supabase,ownerId,outletId,'solo_invoice_balances','id,invoice_no,outlet_id,total,collected,outstanding,overpayment,due_date,payment_status,recipient_snapshot'),`prior-balance:${outletId}:${cacheVersion}:${revision}`,'prior-balance:'+ownerId+':'+outletId)
@@ -177,6 +189,9 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
   const [search,setSearch]=useState('')
   const [showFilters,setShowFilters]=useState(false)
   const [reviewing, setReviewing] = useState(false)
+  useEffect(() => { onReviewingChange?.(reviewing) }, [reviewing, onReviewingChange])
+  useEffect(() => () => onReviewingChange?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (reviewBack > 0) setReviewing(false) }, [reviewBack])
   const [savedInvoice, setSavedInvoice] = useState('')
   const [lines, setLines] = useState<Record<string, number>>({})
   const [terms, setTerms] = useState('0')
@@ -286,7 +301,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,ownerId,cacheVer
     <div className="order-screen-actions"><button type="button" className="link" onClick={()=>{void draftWrites.current.then(onSurvey).catch(e=>setError('Draft save failed: '+message(e)))}}><MobileIcon name="check" size={18}/>Start survey for this client</button></div>
     <fieldset disabled={busy || !draftReady} className="form retail-fields">
       {reviewing ? <>
-        <button className="link" type="button" onClick={() => setReviewing(false)}>Back to products</button>
+        {!onReviewingChange && <button className="link" type="button" onClick={() => setReviewing(false)}>Back to products</button>}
         <section className="card">
           <h2>Review order</h2>
           {selected.map(item => <div className="summary-line order-review-line" key={item.id}>

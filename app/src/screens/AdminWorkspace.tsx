@@ -1,3 +1,4 @@
+import {toEnglishDigits} from '../lib/digits'
 import {ProductImageEditor} from './ProductImageEditor';
 import {RetailTag} from './RetailTag'
 import {retailReference,invoiceRetailReference,paymentRetailReference} from '../lib/retail-reference'
@@ -294,7 +295,7 @@ function ClientDirectory() {
   const balances = new Map<string, string[]>();
   const byClient = new Map<string, AdminInvoice[]>();
   data.invoices.forEach(i => { balances.set(i.outlet_id, [...(balances.get(i.outlet_id) ?? []), String(i.outstanding)]); byClient.set(i.outlet_id, [...(byClient.get(i.outlet_id) ?? []), i]) });
-  const shown = data.clients.filter(c => [c.retail_name, c.area, c.province, c.owner_phone ?? ''].some(v => v.toLowerCase().includes(query.trim().toLowerCase())));
+  const shown = data.clients.filter(c => [c.retail_name, c.area, c.province, toEnglishDigits(c.owner_phone ?? '')].some(v => v.toLowerCase().includes(toEnglishDigits(query.trim()).toLowerCase())));
   async function openClient(client: AdminData['clients'][number]) {
     try {
       const queued = await db.outbox.where('table').equals('outlets').filter(row => row.row_id === client.id).count();

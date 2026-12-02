@@ -1,3 +1,4 @@
+import {toEnglishDigits} from '../lib/digits'
 import { useEffect, useState, type FormEvent } from 'react'
 import { MobileIcon } from './MobileIcon'
 import type { Outlet } from '../lib/types'
@@ -22,6 +23,7 @@ export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Out
     if (!supabase || busy) return
     const values = new FormData(event.currentTarget)
     const fields = Object.fromEntries([...values.entries()].map(([key, value]) => [key, String(value).trim() || null]))
+    for (const key of ['owner_phone', 'shop_phone', 'staff_phone']) if (fields[key]) fields[key] = toEnglishDigits(fields[key]!)
     setBusy(true); setError(''); setNotice('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -44,12 +46,12 @@ export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Out
     {(['retail_name', 'owner_name', 'owner_phone', 'area', 'outlet_type', 'address'] as const).map(key =>
       key === 'outlet_type'
         ? <label key={key}>Outlet type<select name="outlet_type" defaultValue={retail.outlet_type ?? ''} required><option value="" disabled>Choose outlet type</option>{[...OUTLET_TYPES, ...(retail.outlet_type && !(OUTLET_TYPES as readonly string[]).includes(retail.outlet_type) ? [retail.outlet_type] : [])].map(x => <option key={x}>{x}</option>)}</select></label>
-        : <label key={key}>{key.replaceAll('_', ' ').replace(/^./,letter=>letter.toUpperCase())}<input name={key} defaultValue={retail[key] ?? ''} required={['retail_name', 'province', 'area', 'outlet_type'].includes(key)} /></label>)}
+        : <label key={key}>{key.replaceAll('_', ' ').replace(/^./,letter=>letter.toUpperCase())}<input name={key} defaultValue={key === 'owner_phone' ? toEnglishDigits(retail.owner_phone ?? '') : retail[key] ?? ''} required={['retail_name', 'province', 'area', 'outlet_type'].includes(key)} /></label>)}
     <label>Service area<select name="province" defaultValue={retail.province} required>{areaChoices(areas,retail.province).map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
     <button type="button" className="link optional-contact" aria-expanded={optionalContact} aria-controls="edit-staff-contact" onClick={() => setOptionalContact(value => !value)}>{optionalContact ? 'Hide optional contact' : '+ Optional contact'}</button>
     <div id="edit-staff-contact" className="form" hidden={!optionalContact}>
       <label>Staff name<input name="staff_name" defaultValue={retail.staff_name ?? ''} /></label>
-      <label>Staff phone<input name="staff_phone" type="tel" defaultValue={retail.staff_phone ?? ''} /></label>
+      <label>Staff phone<input name="staff_phone" type="tel" defaultValue={toEnglishDigits(retail.staff_phone ?? '')} /></label>
     </div>
     <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save client'}</button>
     {error && <p className="error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
