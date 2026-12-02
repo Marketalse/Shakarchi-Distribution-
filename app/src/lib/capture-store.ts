@@ -6,7 +6,7 @@ export type SurveyVersion = { id: string; title: string; questions: Question[] }
 export type CaptureReference = { owner_id: string; versions: SurveyVersion[]; brands: SurveyBrand[]; cached_at: string }
 export type CaptureSession = {
   id: string; owner_id: string; outlet_id: string; opened_at: string
-  start_source?: 'order'|'survey'; start_protocol?: 2; server_visit_id?: string; finish_requested?: boolean; finished_at?: string; finish_operation_id: string
+  start_source?: 'order'|'survey'; start_protocol?: 2; server_visit_id?: string; finish_requested?: boolean; order_taken?: boolean; finished_at?: string; finish_operation_id: string
 }
 export type CaptureDraft = {
   id: string; owner_id: string; session_id: string; outlet_id: string; version_id: string; brand_id: string
@@ -41,13 +41,19 @@ export async function bindWorkspaceOwner(db: LocalDb, ownerId: string) {
 export async function openCaptureSession(db: LocalDb, ownerId: string, outletId: string, source: 'order'|'survey'='survey') {
   await assertWorkspaceOwner(db,ownerId)
   return db.transaction('rw',db.capture_sessions,async () => {
-    const found = (await db.capture_sessions.where('[owner_id+outlet_id]').equals([ownerId,outletId]).toArray())
-      .find(row => !row.finished_at)
+    const open = (await db.capture_sessions.where('[owner_id+outlet_id]').equals([ownerId,outletId]).toArray()).filter(row => !row.finished_at)
+    /** The server allows one order per visit, so a visit that already has an order is never reused for the next order. A survey may still use it. */
+    const found = open.find(row => source !== 'order' || !row.order_taken)
     if (found) return found
+    for (const row of open) if (row.order_taken && !row.finish_requested) await db.capture_sessions.update(row.id,{finish_requested:true})
     const row: CaptureSession = {start_source:source,start_protocol:2,id:crypto.randomUUID(),owner_id:ownerId,outlet_id:outletId,opened_at:new Date().toISOString(),finish_operation_id:crypto.randomUUID()}
     await db.capture_sessions.add(row)
     return row
   })
+}
+/** Record that the server accepted an order for this visit (or already holds one), so the next order opens a new visit. */
+export async function markOrderTaken(db: LocalDb, sessionId: string) {
+  await db.capture_sessions.update(sessionId,{order_taken:true})
 }
 export function newSurveyDraft(session: CaptureSession): CaptureDraft {
   const at = new Date().toISOString()
