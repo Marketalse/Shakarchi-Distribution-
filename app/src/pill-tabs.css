@@ -1,0 +1,64 @@
+/* Pill tabs: the owner's supplied "cir-tabs" style (white pill bar, dark selected pill, soft shadow),
+   in the app palette (ink, white, line, muted) and the app font (Readex Pro).
+   Applies to the tab-style button groups in the mobile app: Today/Week/Month, order filters, catalogue brand and type
+   filters, the list/grid switch and the client workspace tabs. The four quick actions are links and keep their tiles.
+   `div.mobile-shell` keeps these rules stronger than the older ones in mobile.css. */
+
+/* The pill bar */
+div.mobile-shell .period-toggle,
+div.mobile-shell nav.retail-tabs,
+div.mobile-shell .product-type-switch,
+div.mobile-shell .layout-switch,
+div.mobile-shell .retail-action-nav {
+  display:flex; align-items:center; gap:4px; padding:6px; margin-inline:0;
+  background:#fff; border:1px solid var(--line); border-radius:999px;
+  box-shadow:0 1px 1px rgba(14,17,22,.04), 0 20px 40px -24px rgba(14,17,22,.18);
+  grid-template-columns:none; box-sizing:border-box; max-width:100%;
+}
+div.mobile-shell nav.retail-tabs { overflow-x:auto; scrollbar-width:none; }
+div.mobile-shell nav.retail-tabs::-webkit-scrollbar { display:none; }
+div.mobile-shell .retail-action-nav { border-radius:32px; }
+
+/* One tab */
+div.mobile-shell .period-toggle button,
+div.mobile-shell nav.retail-tabs button,
+div.mobile-shell .product-type-switch button,
+div.mobile-shell .layout-switch button,
+div.mobile-shell .retail-action-nav button {
+  flex:1 1 0; min-width:0; min-height:40px; height:auto; padding:0 14px;
+  display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:6px;
+  border:0; border-radius:999px; background:transparent; box-shadow:none;
+  color:var(--muted); font-family:inherit; font-size:13px; font-weight:500; line-height:1.2; white-space:nowrap; text-align:center; cursor:pointer;
+  transition:background-color 220ms cubic-bezier(.22,1,.36,1), color 220ms cubic-bezier(.22,1,.36,1), box-shadow 220ms cubic-bezier(.22,1,.36,1);
+}
+div.mobile-shell nav.retail-tabs button { flex:0 0 auto; }
+div.mobile-shell .layout-switch button { flex:0 0 42px; width:42px; padding:0; display:grid; place-items:center; }
+
+/* Client workspace tabs: icon above the label */
+div.mobile-shell .retail-action-nav button { flex-direction:column; min-height:60px; padding:6px 4px; gap:4px; font-size:11px; border-radius:26px; white-space:normal; }
+
+@media (hover:hover) {
+  div.mobile-shell .period-toggle button:hover,
+  div.mobile-shell nav.retail-tabs button:hover,
+  div.mobile-shell .product-type-switch button:hover,
+  div.mobile-shell .layout-switch button:hover,
+  div.mobile-shell .retail-action-nav button:hover { color:var(--ink); }
+}
+
+/* Selected tab: dark ink pill */
+div.mobile-shell .period-toggle button.active,
+div.mobile-shell .period-toggle button[aria-pressed=true],
+div.mobile-shell nav.retail-tabs button[aria-pressed=true],
+div.mobile-shell .product-type-switch button[aria-pressed=true],
+div.mobile-shell .layout-switch button[aria-pressed=true],
+div.mobile-shell .retail-action-nav button[aria-pressed=true] {
+  background:var(--ink); color:#fff;
+  box-shadow:0 1px 1px rgba(14,17,22,.06), 0 8px 18px -10px rgba(14,17,22,.5);
+}
+
+/* Keyboard focus ring */
+div.mobile-shell .period-toggle button:focus-visible,
+div.mobile-shell nav.retail-tabs button:focus-visible,
+div.mobile-shell .product-type-switch button:focus-visible,
+div.mobile-shell .layout-switch button:focus-visible,
+div.mobile-shell .retail-action-nav button:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(46,125,239,.32); }
