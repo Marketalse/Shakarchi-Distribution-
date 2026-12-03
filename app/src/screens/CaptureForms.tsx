@@ -176,6 +176,8 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     try{const next=await openCaptureSession(db,ownerId,outletId);const edit=newSurveyDraft(next);setSession(next);draftRef.current=edit;setDraft(edit);setNotice('New survey visit started.');onChanged()}
     catch(failure){setError(String((failure as Error).message))}
   }
+  // Owner rule (3 Dec 2026): when the shelf check is available it replaces the one-brand price forms; they stay published only as its backing form.
+  const shelfOnly=(reference?.products?.length ?? 0)>0 && Boolean(reference && shelfVersion(reference.versions))
   return <section>
     <h2>Survey forms</h2>
     {session?.finish_requested && <p role="status">{session.finished_at?'Visit finished.':'Visit finish is waiting to sync.'}</p>}
@@ -188,7 +190,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
       : !version && reference.versions.length>0 ? <section className="survey-type-menu" aria-labelledby="survey-type-title">
         <h3 id="survey-type-title">Choose a survey type</h3>
         <p className="muted">Only published templates synced to this device are listed.</p>
-        <div>{reference.versions.map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',product_id:'',contract:v.definition?2:undefined,raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}
+        <div>{reference.versions.filter(v=>!shelfOnly||!shelfVersion([v])).map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',product_id:'',contract:v.definition?2:undefined,raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}
           {(reference.products?.length ?? 0)>0 && shelfVersion(reference.versions) && <button type="button" disabled={busy} className="survey-type-option" onClick={()=>{setError('');setShelf(true)}}><MobileIcon name="check" size={20}/><span>Competitor shelf check (price and flavors)</span><span aria-hidden="true">›</span></button>}</div>
       </section> : version ? <>
         <div className="survey-selected-type"><strong>{version.title}</strong><button type="button" className="link" disabled={busy} onClick={()=>change({version_id:'',brand_id:'',product_id:'',contract:undefined,raw_answers:{}})}>Change survey type</button></div>

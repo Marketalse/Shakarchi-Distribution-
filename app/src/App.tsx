@@ -9,7 +9,6 @@ import { NewOutlet } from './screens/NewOutlet'
 import { RetailDetail } from './screens/BasicRetail'
 import { Orders } from './screens/OwnerPages'
 import { CollectPayment } from './screens/CollectPayment'
-import { Visit } from './screens/Visit'
 import { MobileIcon } from './screens/MobileIcon'
 import { MobileOverview } from './screens/MobileOverview'
 import { RateUpdate } from './screens/RateUpdate'
@@ -34,7 +33,6 @@ export default function App() {
     : pathname.startsWith('/admin') ? 'Admin website'
     : pathname === '/outlets/new' ? 'New client'
     : pathname.startsWith('/retails/') ? 'Retail Details'
-    : pathname.startsWith('/visit/') ? 'Visit'
     : 'Your clients'
   const tabs = [
     ['/dashboard', 'Home', 'home'],
@@ -74,7 +72,6 @@ export default function App() {
           <Route path="/me" element={<FieldAccount />} />
           <Route path="/admin/*" element={<AdminHandoff />} />
           <Route path="/retails/:outletId" element={<RetailDetail version={sync.version + sync.pending} ownerId={repId} onCaptureChanged={() => void sync.refresh()} onSyncRequested={sync.syncNow} />} />
-          <Route path="/visit/:outletId" element={<Visit repId={repId} onSaved={() => void sync.refresh()} />} />
           <Route path="*" element={<main><h2>Page unavailable</h2><Link to="/">Go to retails</Link></main>} />
         </Routes>}
       {repId && access.allowed && !recovering && <nav className="footer-nav" aria-label="Main navigation">
