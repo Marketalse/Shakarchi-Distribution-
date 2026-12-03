@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db } from '../lib/db'
 import { fieldTable } from '../lib/offline'
-import type { FxVersion } from '../lib/money'
+import { formatIqdRate, type FxVersion } from '../lib/money'
 import { supabase } from '../lib/supabase'
 import { operation, soloApi } from '../lib/solo-api'
 
@@ -15,11 +15,15 @@ export function RateUpdate({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     let active = true
     void fieldTable<FxVersion & { rate_source?: string }>(db, 'fx_rate_versions').then((rows) => {
-      if (!active || !rows?.length) return
+      if (!active) return
+      setLoaded(true)
+      if (!rows?.length) { setEditing(true); return }
       const latest = [...rows].sort((a, b) => Number(b.version) - Number(a.version))[0]
       setRate(String(latest.exchange_rate_used))
       setSource(latest.rate_source ?? '')
@@ -53,6 +57,24 @@ export function RateUpdate({ onSaved }: { onSaved: () => void }) {
     }
   }
 
+  const hasLast = Boolean(rate && source)
+  const expiryText = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(validUntil))
+  if (!editing && hasLast) return <main className="mobile-overview">
+    <h2>Confirm today’s rate</h2>
+    <p className="muted">Owner only. One tap keeps the last rate for all invoices and payments until the time below.</p>
+    <section className="card rate-confirm-card">
+      <p className="muted">Last rate</p>
+      <p><strong>{formatIqdRate(rate)}</strong></p>
+      <p className="muted">Source: {source}</p>
+      <p className="muted">Valid until {expiryText}</p>
+    </section>
+    {error && <p className="error" role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    <button className="primary wide" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Confirm today’s rate'}</button>
+    <p><button type="button" className="link-button" onClick={() => { setError(''); setEditing(true) }}>Edit rate</button></p>
+    <p><Link to="/dashboard">Cancel</Link></p>
+  </main>
+  if (!loaded) return <main className="mobile-overview"><p className="muted">Loading the last rate…</p></main>
   return <main className="mobile-overview">
     <h2>Update exchange rate</h2>
     <p className="muted">Owner only. Saves the rate for all invoices and payments from now until the valid-until time.</p>
