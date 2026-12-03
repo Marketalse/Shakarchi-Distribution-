@@ -14,6 +14,10 @@ export function answersFromSurvey(questions: FlatQuestion[], data: Record<string
       const n = typeof raw === 'number' ? raw : Number(String(raw).trim())
       if (!Number.isFinite(n)) throw Error('Enter a valid number: ' + q.label)
       out[q.id] = n
+    } else if (q.type === 'scale') {
+      const n = typeof raw === 'number' ? raw : Number(String(raw).trim())
+      if (!Number.isInteger(n) || n < 1 || n > (q.max ?? 5)) throw Error('Pick a value on the scale: ' + q.label)
+      out[q.id] = n
     } else if (q.type === 'boolean') {
       if (raw !== true && raw !== false && raw !== 'true' && raw !== 'false') throw Error('Choose yes or no: ' + q.label)
       out[q.id] = raw === true || raw === 'true'
@@ -40,7 +44,7 @@ export function surveyDataFromRaw(questions: FlatQuestion[], raw: Record<string,
   for (const q of questions) {
     const v = raw[q.id]
     if (v === undefined || v === '') continue
-    out[q.id] = q.type === 'number' ? Number(v) : q.type === 'boolean' ? v === 'true' : v
+    out[q.id] = q.type === 'number' || q.type === 'scale' ? Number(v) : q.type === 'boolean' ? v === 'true' : v
   }
   return out
 }

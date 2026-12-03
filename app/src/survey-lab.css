@@ -32,3 +32,4 @@
 .survey-run-detail dl { display:grid; gap:8px; margin:0; }
 .survey-run-detail dl > div { display:flex; justify-content:space-between; gap:16px; border-bottom:1px solid #eef0f3; padding-bottom:6px; }
 .survey-run-detail dt { color:#556070; } .survey-run-detail dd { margin:0; font-weight:600; text-align:right; }
+.survey-scale-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }

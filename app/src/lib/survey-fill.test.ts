@@ -5,8 +5,16 @@ import type { FlatQuestion } from './survey-responses'
 const questions: FlatQuestion[] = [
   { id: 'price', label: 'Price', type: 'number', required: true }, { id: 'available', label: 'Available?', type: 'boolean', required: true },
   { id: 'size', label: 'Size', type: 'choice', required: false, options: ['S', 'L'] }, { id: 'seen', label: 'Seen on', type: 'date', required: false },
-  { id: 'note', label: 'Note', type: 'text', required: false },
+  { id: 'note', label: 'Note', type: 'text', required: false }, { id: 'look', label: 'Look', type: 'scale', required: false, max: 5 },
 ]
+
+describe('scale answers', () => {
+  it('keeps whole numbers within the scale and refuses others', () => {
+    expect(answersFromSurvey(questions, { price: 1, available: true, look: 4 })).toMatchObject({ look: 4 })
+    for (const bad of [0, 6, 2.5, 'x']) expect(() => answersFromSurvey(questions, { price: 1, available: true, look: bad })).toThrow('Pick a value on the scale: Look')
+    expect(surveyDataFromRaw(questions, { look: '3' })).toEqual({ look: 3 })
+  })
+})
 
 describe('phone survey answers', () => {
   it('turns SurveyJS data into typed answers and skips empty optional ones', () => {

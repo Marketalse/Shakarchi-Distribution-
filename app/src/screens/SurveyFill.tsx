@@ -3,7 +3,7 @@ import '../survey-fill.css'
 import { useMemo, useRef } from 'react'
 import { Model } from 'survey-core'
 import { Survey } from 'survey-react-ui'
-import type { SurveyDefinition } from '../lib/survey-definition'
+import { phoneDefinition, type SurveyDefinition } from '../lib/survey-definition'
 
 type Props = {
   definition: SurveyDefinition
@@ -20,7 +20,7 @@ export default function SurveyFill({ definition, initialData, onChange, onComple
   const handlers = useRef({ onChange, onComplete, block, onBlocked })
   handlers.current = { onChange, onComplete, block, onBlocked }
   const model = useMemo(() => {
-    const m = new Model(definition)
+    const m = new Model(phoneDefinition(definition))
     m.showCompletedPage = false
     m.completeText = 'Save survey'
     m.data = initialData

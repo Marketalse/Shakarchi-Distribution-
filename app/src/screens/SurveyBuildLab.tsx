@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { operation, soloApi } from '../lib/solo-api'
 import { QueuedLocally } from '../lib/offline'
 import {
-  QUESTION_TYPES, MAX_QUESTIONS, competitorStarter, emptyQuestion, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson,
+  QUESTION_TYPES, MAX_QUESTIONS, hasChoices, type ScaleSteps, competitorStarter, emptyQuestion, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson,
   type BuilderQuestion, type QuestionType, type SurveyDefinition, type SurveyStatus,
 } from '../lib/survey-definition'
 import { SurveyResponses } from './SurveyResponses'
@@ -116,7 +116,7 @@ function Builder({ initial, onSaved, onPublished }: {
   const problems = publishProblems(title, questions)
   const definition = useMemo(() => toSurveyJson(title, description, questions), [title, description, questions])
   const change = (index: number, patch: Partial<BuilderQuestion>) => setQuestions(rows => rows.map((q, i) => i === index ? { ...q, ...patch } : q))
-  const changeType = (index: number, type: QuestionType) => change(index, { type, choices: type === 'dropdown' ? (questions[index].choices.length ? questions[index].choices : ['']) : [] })
+  const changeType = (index: number, type: QuestionType) => change(index, { type, choices: hasChoices(type) ? (questions[index].choices.length ? questions[index].choices : type === 'radio' ? ['', ''] : ['']) : [] })
 
   async function save(): Promise<string | undefined> {
     if (!supabase) return
@@ -148,7 +148,12 @@ function Builder({ initial, onSaved, onPublished }: {
         <label>Label<input value={q.title} onChange={e => change(i, { title: e.target.value })} /></label>
         <label>Answer type<select value={q.type} onChange={e => changeType(i, e.target.value as QuestionType)}>{QUESTION_TYPES.map(t => <option key={t.type} value={t.type}>{t.label}</option>)}</select></label>
         <label className="survey-required"><input type="checkbox" checked={q.required} onChange={e => change(i, { required: e.target.checked })} /> Required</label>
-        {q.type === 'dropdown' && <label>Choices (one per line)<textarea rows={3} value={q.choices.join('\n')} onChange={e => change(i, { choices: e.target.value.split('\n') })} /></label>}
+        {hasChoices(q.type) && <label>Choices (one per line{q.type === 'radio' ? ', 2 to 10' : ''})<textarea rows={3} value={q.choices.join('\n')} onChange={e => change(i, { choices: e.target.value.split('\n') })} /></label>}
+        {q.type === 'scale' && <div className="survey-scale-options">
+          <label>Steps<select value={q.scaleSteps} onChange={e => change(i, { scaleSteps: Number(e.target.value) as ScaleSteps })}><option value={3}>1 to 3</option><option value={5}>1 to 5</option><option value={10}>1 to 10</option></select></label>
+          <label>Low end label (optional)<input maxLength={40} value={q.lowLabel} placeholder="Poor" onChange={e => change(i, { lowLabel: e.target.value })} /></label>
+          <label>High end label (optional)<input maxLength={40} value={q.highLabel} placeholder="Great" onChange={e => change(i, { highLabel: e.target.value })} /></label>
+        </div>}
       </li>)}
     </ol>
     <div className="survey-lab-actions">

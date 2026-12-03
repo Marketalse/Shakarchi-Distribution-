@@ -1,5 +1,5 @@
 /** Helpers for the Survey Build Lab Responses tab: filtering and showing answers exactly as submitted. */
-export type FlatQuestion = { id: string; label: string; type: string; required?: boolean; options?: string[] }
+export type FlatQuestion = { id: string; label: string; type: string; required?: boolean; options?: string[]; max?: number }
 export type RunRow = { id: string; version_id: string; outlet_id: string; brand_id: string | null; product_id: string | null; answers: Record<string, unknown>; created_at: string; created_by: string | null; status: string | null }
 export type RunFilters = { templateId: string; outletId: string; brandId: string; from: string; to: string }
 export const NO_FILTERS: RunFilters = { templateId: '', outletId: '', brandId: '', from: '', to: '' }
@@ -24,6 +24,7 @@ export function filterRuns(runs: RunRow[], filters: RunFilters, templateOf: (ver
 export function formatAnswer(question: FlatQuestion | undefined, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—'
   if (question?.type === 'boolean' || typeof value === 'boolean') return value === true ? 'Yes' : value === false ? 'No' : String(value)
+  if (question?.type === 'scale' && typeof value === 'number') return value + ' of ' + (question.max ?? 5)
   if (question?.type === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium' }).format(new Date(value + 'T00:00:00Z'))
   }

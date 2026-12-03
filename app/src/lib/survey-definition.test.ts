@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { competitorStarter, emptyQuestion, flatQuestions, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson, type BuilderQuestion } from './survey-definition'
+import { competitorStarter, emptyQuestion, flatQuestions, fromSurveyJson, moveQuestion, phoneDefinition, publishProblems, surveyStatus, toSurveyJson, type BuilderQuestion } from './survey-definition'
 
 const q = (over: Partial<BuilderQuestion>): BuilderQuestion => ({ ...emptyQuestion('text'), title: 'Label', ...over })
+
+describe('tap question formats', () => {
+  it('stores Multiple choice and Scale as SurveyJS radiogroup and rating and reads them back', () => {
+    const list = [q({ name: 'm', type: 'radio', title: 'Size', choices: ['S', 'L'] }), q({ name: 's', type: 'scale', title: 'Look', scaleSteps: 10, lowLabel: 'Poor', highLabel: 'Great' })]
+    const json = toSurveyJson('T', '', list)
+    expect(json.elements[0]).toEqual({ type: 'radiogroup', name: 'm', title: 'Size', isRequired: true, choices: ['S', 'L'] })
+    expect(json.elements[1]).toEqual({ type: 'rating', name: 's', title: 'Look', isRequired: true, rateCount: 10, minRateDescription: 'Poor', maxRateDescription: 'Great' })
+    expect(fromSurveyJson(json)).toEqual(list)
+    expect(flatQuestions(json)).toEqual([{ id: 'm', label: 'Size', type: 'choice', required: true, options: ['S', 'L'] }, { id: 's', label: 'Look', type: 'scale', required: true, max: 10, min_label: 'Poor', max_label: 'Great' }])
+  })
+  it('asks for 2 to 10 choices on multiple choice and draws Yes/No as buttons without changing the stored form', () => {
+    expect(publishProblems('T', [q({ name: 'm', type: 'radio', choices: ['Only'] })])).toContain('Question 1 needs 2 to 10 choices.')
+    const def = toSurveyJson('T', '', [q({ name: 'b', type: 'boolean' })])
+    expect(phoneDefinition(def).elements[0]).toMatchObject({ type: 'boolean', renderAs: 'radio' })
+    expect(def.elements[0]).not.toHaveProperty('renderAs')
+  })
+})
 
 describe('survey definition', () => {
   it('turns builder questions into SurveyJS JSON and back without loss', () => {

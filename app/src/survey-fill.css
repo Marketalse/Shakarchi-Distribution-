@@ -7,3 +7,14 @@
 .survey-fill input[type=button], .survey-fill .sd-btn--action, .survey-fill .sd-navigation__complete-btn { background:var(--lime,#c8f04a) !important; color:var(--ink,#1d2a44) !important; font-weight:600; border-radius:12px; }
 .survey-fill .sd-navigation__complete-btn *, .survey-fill .sd-btn--action * { color:var(--ink,#1d2a44) !important; }
 .form > .survey-fill, .form > div { min-width:0; }
+
+/* Tap formats: Multiple choice and Yes/No as large buttons, Scale as a row of numbers. */
+.survey-fill .sd-selectbase { display:flex; flex-wrap:wrap; gap:8px; border:0; padding:0; margin:0; min-width:0; }
+.survey-fill .sd-selectbase__item { flex:1 1 40%; min-width:0; margin:0 !important; padding:0 !important; }
+.survey-fill .sd-selectbase__label { display:flex !important; align-items:center; justify-content:center; text-align:center; min-height:48px; padding:10px 14px; border:2px solid #e1e5eb; border-radius:14px; background:#fff; box-sizing:border-box; width:100%; cursor:pointer; }
+.survey-fill .sd-selectbase__label .sd-item__decorator { display:none; }
+.survey-fill .sd-selectbase__label .sd-item__control-label { font-weight:600; margin:0; padding:0; }
+.survey-fill .sd-item--checked .sd-selectbase__label { background:var(--lime,#c8f04a); border-color:var(--ink,#1d2a44); }
+.survey-fill .sd-rating { display:flex; flex-wrap:wrap; gap:6px; }
+.survey-fill .sd-rating__item { flex:1 1 0; min-width:44px; min-height:48px; border-radius:12px; font-weight:700; }
+.survey-fill .sd-rating__item--selected { background:var(--lime,#c8f04a) !important; color:var(--ink,#1d2a44) !important; border-color:var(--ink,#1d2a44) !important; }
