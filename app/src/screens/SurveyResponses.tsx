@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { downloadCsv } from '../lib/csv'
 import { answerRows, filterRuns, NO_FILTERS, type FlatQuestion, type RunFilters, type RunRow } from '../lib/survey-responses'
 
 type Version = { id: string; template_id: string | null; version_no: number | null; title: string; questions: FlatQuestion[] }
@@ -56,6 +57,19 @@ export function SurveyResponses({ templates }: { templates: Template[] }) {
   const usedBrands = brands.filter(b => runs.some(r => r.brand_id === b.id))
   const hasLegacy = runs.some(r => !version(r.version_id)?.template_id)
 
+  /** Downloads the rows now shown (filters applied): one line per response, then one column per question. */
+  const exportCsv = () => {
+    const rows = shown.map(r => {
+      const v = version(r.version_id), a = answerRows(v?.questions ?? [], r.answers)
+      return { head: [when(r.created_at), name(outlets, r.outlet_id), name(brands, r.brand_id), name(products, r.product_id), v ? v.title + (v.version_no ? ' v' + v.version_no : '') : '—', r.status ?? 'submitted'], a }
+    })
+    const labels = [...new Set(rows.flatMap(x => x.a.map(y => y.label)))]
+    downloadCsv('survey-responses-' + new Date().toISOString().slice(0, 10) + '.csv', [
+      ['Submitted (Baghdad)', 'Outlet', 'Competitor', 'Product', 'Survey', 'Status', ...labels],
+      ...rows.map(x => [...x.head, ...labels.map(l => x.a.find(y => y.label === l)?.value ?? '')]),
+    ])
+  }
+
   if (error) return <p className="error" role="alert">{error}</p>
   return <div className="survey-lab-panel survey-responses">
     <div className="survey-filters">
@@ -66,6 +80,7 @@ export function SurveyResponses({ templates }: { templates: Template[] }) {
       <label>From<input type="date" value={filters.from} onChange={e => set({ from: e.target.value })} /></label>
       <label>To<input type="date" value={filters.to} onChange={e => set({ to: e.target.value })} /></label>
       <button type="button" onClick={() => setFilters(NO_FILTERS)}>Clear</button>
+      <button type="button" disabled={!shown.length} onClick={exportCsv}>Export CSV</button>
     </div>
     <p className="admin-subtle" role="status">{loaded ? shown.length + (shown.length === 1 ? ' response' : ' responses') + (runs.length !== shown.length ? ' of ' + runs.length : '') : 'Loading responses…'}</p>
     {loaded && runs.length === 0 && <p className="admin-empty">No responses yet. They appear here after a field worker submits a survey.</p>}
