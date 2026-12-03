@@ -3,6 +3,8 @@ import type { LocalDb } from './db'
 import type { SurveyVersion, CompetitorProduct } from './capture-store'
 import { assertWorkspaceOwner } from './capture-store'
 import type { SurveyBrand } from './types'
+import { imagePaths } from './survey-definition'
+import { loadSurveyImages } from './survey-images'
 
 export async function cacheCaptureReference(db:LocalDb,ownerId:string,client:SupabaseClient) {
  await assertWorkspaceOwner(db,ownerId)
@@ -27,8 +29,12 @@ export async function cacheCaptureReference(db:LocalDb,ownerId:string,client:Sup
  const active=new Set(templates.filter(t=>t.status==='active').map(t=>t.id))
  const newest=new Map<string,number>()
  for(const v of allVersions)if(v.template_id)newest.set(v.template_id,Math.max(newest.get(v.template_id)??0,v.version_no??0))
- const versions=allVersions.filter(v=>v.template_id&&(active.has(v.template_id)&&v.version_no===newest.get(v.template_id)))
- const reference={owner_id:ownerId,versions,brands,products,cached_at:new Date().toISOString()}
+ const latest=allVersions.filter(v=>v.template_id&&(active.has(v.template_id)&&v.version_no===newest.get(v.template_id)))
+ // Picture choice pictures are kept on the phone. A survey whose pictures could not be loaded is not offered until the next sync.
+ const prior=await db.capture_reference.get(ownerId)
+ const images=await loadSurveyImages(client,ownerId,latest.flatMap(v=>v.definition?imagePaths(v.definition):[]),prior?.images??{})
+ const versions=latest.filter(v=>!v.definition||imagePaths(v.definition).every(path=>images[path]))
+ const reference={owner_id:ownerId,versions,brands,products,images,cached_at:new Date().toISOString()}
  await db.capture_reference.put(reference)
  return reference
 }

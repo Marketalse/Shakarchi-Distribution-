@@ -20,3 +20,12 @@
 .survey-fill .sd-rating__max-text { order:2; text-align:right; }
 .survey-fill .sd-rating__item { flex:1 1 44px; min-width:0 !important; min-height:48px; border-radius:12px; font-weight:700; }
 .survey-fill .sd-rating__item--selected { background:var(--lime,#c8f04a) !important; color:var(--ink,#1d2a44) !important; border-color:var(--ink,#1d2a44) !important; }
+
+/* Picture choice: two tiles per row, picture above its label. */
+.survey-fill .sd-imagepicker { display:flex; flex-wrap:wrap; gap:10px; border:0; padding:0; margin:0; min-width:0; }
+.survey-fill .sd-imagepicker__item { flex:1 1 calc(50% - 5px); max-width:calc(50% - 5px); min-width:0; margin:0 !important; }
+.survey-fill .sd-imagepicker__label { display:block; border:2px solid #e1e5eb; border-radius:14px; overflow:hidden; background:#fff; width:100%; box-sizing:border-box; cursor:pointer; }
+.survey-fill .sd-imagepicker__image, .survey-fill .sd-imagepicker__image-container { width:100% !important; max-width:100%; }
+.survey-fill .sd-imagepicker__image { height:110px !important; object-fit:cover; display:block; }
+.survey-fill .sd-imagepicker__text { display:block; padding:8px 10px; font-weight:600; text-align:center; }
+.survey-fill .sd-imagepicker__item--checked .sd-imagepicker__label { border-color:var(--ink,#1d2a44); background:var(--lime,#c8f04a); }

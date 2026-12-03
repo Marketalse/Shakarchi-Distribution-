@@ -3,10 +3,12 @@ import '../survey-fill.css'
 import { useMemo, useRef } from 'react'
 import { Model } from 'survey-core'
 import { Survey } from 'survey-react-ui'
-import { phoneDefinition, type SurveyDefinition } from '../lib/survey-definition'
+import { phoneDefinition, withImages, type SurveyDefinition } from '../lib/survey-definition'
 
 type Props = {
   definition: SurveyDefinition
+  /** Picture data (path to data URL) kept on this device for Picture choice questions. */
+  images?: Record<string, string>
   initialData: Record<string, unknown>
   onChange: (data: Record<string, unknown>) => void
   onComplete: (data: Record<string, unknown>) => void
@@ -16,11 +18,11 @@ type Props = {
 }
 
 /** Phone survey form (SurveyJS Form Library, MIT). It only draws the questions and reports answers; saving, drafts and syncing stay in the app's own capture flow. */
-export default function SurveyFill({ definition, initialData, onChange, onComplete, block, onBlocked }: Props) {
+export default function SurveyFill({ definition, images, initialData, onChange, onComplete, block, onBlocked }: Props) {
   const handlers = useRef({ onChange, onComplete, block, onBlocked })
   handlers.current = { onChange, onComplete, block, onBlocked }
   const model = useMemo(() => {
-    const m = new Model(phoneDefinition(definition))
+    const m = new Model(phoneDefinition(withImages(definition, images ?? {})))
     m.showCompletedPage = false
     m.completeText = 'Save survey'
     m.data = initialData

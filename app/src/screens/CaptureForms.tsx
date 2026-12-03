@@ -183,7 +183,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
             {(reference.products??[]).some(p=>p.brand_id===draft.brand_id) && <label>Product (optional)<select value={draft.product_id??''} onChange={e=>change({product_id:e.target.value})}><option value="">Not listed</option>{(reference.products??[]).filter(p=>p.brand_id===draft.brand_id).map(p=><option key={p.id} value={p.id}>{p.product_line} · {p.flavour}</option>)}</select></label>}
           </fieldset>
           <Suspense fallback={<p role="status">Loading survey…</p>}>
-            <SurveyFill key={draft.id} definition={version.definition} initialData={surveyDataFromRaw(version.questions,draft.raw_answers)}
+            <SurveyFill key={draft.id} definition={version.definition} images={reference.images} initialData={surveyDataFromRaw(version.questions,draft.raw_answers)}
               onChange={data=>change({raw_answers:rawFromSurvey(data)})} onComplete={data=>void submitWith(()=>answersFromSurvey(version.questions,data))}
               block={()=>draftRef.current?.brand_id?'':'Choose a competitor first.'} onBlocked={setError} />
           </Suspense>

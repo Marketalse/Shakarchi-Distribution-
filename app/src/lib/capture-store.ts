@@ -5,7 +5,7 @@ import type { SurveyDefinition } from './survey-definition'
 export type Question = { id: string; label: string; type: string; required: boolean; options?: string[] }
 export type SurveyVersion = { id: string; title: string; questions: Question[]; definition?: SurveyDefinition | null; template_id?: string | null; version_no?: number | null }
 export type CompetitorProduct = { id: string; brand_id: string; product_line: string; flavour: string }
-export type CaptureReference = { owner_id: string; versions: SurveyVersion[]; brands: SurveyBrand[]; products?: CompetitorProduct[]; cached_at: string }
+export type CaptureReference = { owner_id: string; versions: SurveyVersion[]; brands: SurveyBrand[]; products?: CompetitorProduct[]; images?: Record<string, string>; cached_at: string }
 export type CaptureSession = {
   id: string; owner_id: string; outlet_id: string; opened_at: string
   start_source?: 'order'|'survey'; start_protocol?: 2; server_visit_id?: string; finish_requested?: boolean; order_taken?: boolean; finished_at?: string; finish_operation_id: string

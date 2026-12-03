@@ -33,3 +33,10 @@
 .survey-run-detail dl > div { display:flex; justify-content:space-between; gap:16px; border-bottom:1px solid #eef0f3; padding-bottom:6px; }
 .survey-run-detail dt { color:#556070; } .survey-run-detail dd { margin:0; font-weight:600; text-align:right; }
 .survey-scale-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.survey-picture-options { display:grid; gap:10px; }
+.survey-picture-option { display:grid; grid-template-columns:72px 1fr auto auto; gap:10px; align-items:end; border:1px solid #e1e5eb; border-radius:14px; padding:10px; }
+.survey-picture-option img, .survey-picture-empty { width:72px; height:72px; object-fit:cover; border-radius:10px; background:#f1f3f6; display:grid; place-items:center; font-size:11px; color:#556070; text-align:center; }
+.survey-picture-upload { cursor:pointer; padding:8px 12px; border:1px dashed #b9c0cc; border-radius:10px; font-weight:600; font-size:12px !important; }
+.survey-picture-upload input { display:none; }
+.survey-picture-option > button { min-height:36px; padding:0 12px; border-radius:10px; border:1px solid #e1e5eb; background:#fff; cursor:pointer; }
+@media (max-width:640px) { .survey-picture-option { grid-template-columns:72px 1fr; } }

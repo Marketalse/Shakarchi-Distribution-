@@ -1,11 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { operation, soloApi } from '../lib/solo-api'
 import { QueuedLocally } from '../lib/offline'
 import {
-  QUESTION_TYPES, MAX_QUESTIONS, hasChoices, type ScaleSteps, competitorStarter, emptyQuestion, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson,
+  QUESTION_TYPES, MAX_QUESTIONS, hasChoices, imagePaths, withImages, type ScaleSteps, competitorStarter, emptyQuestion, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson,
   type BuilderQuestion, type QuestionType, type SurveyDefinition, type SurveyStatus,
 } from '../lib/survey-definition'
+import { blobToDataUrl, loadSurveyImages, prepareSurveyImage, uploadSurveyImage } from '../lib/survey-images'
 import { SurveyResponses } from './SurveyResponses'
 import '../survey-lab.css'
 
@@ -113,10 +114,38 @@ function Builder({ initial, onSaved, onPublished }: {
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [images, setImages] = useState<Record<string, string>>({})
+  const owner = useRef('')
   const problems = publishProblems(title, questions)
   const definition = useMemo(() => toSurveyJson(title, description, questions), [title, description, questions])
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      if (!supabase) return
+      const user = (await supabase.auth.getUser()).data.user; if (!user) return
+      owner.current = user.id
+      const paths = imagePaths(toSurveyJson('', '', initial.questions)); if (!paths.length) return
+      const loaded = await loadSurveyImages(supabase, user.id, paths)
+      if (active) setImages(loaded)
+    })()
+    return () => { active = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  async function addPicture(index: number, option: number, file: File) {
+    if (!supabase) return
+    setMessage('Uploading picture…')
+    try {
+      if (!owner.current) owner.current = (await supabase.auth.getUser()).data.user?.id ?? ''
+      if (!owner.current) throw Error('Sign in again to upload pictures.')
+      const blob = await prepareSurveyImage(file)
+      const path = await uploadSurveyImage(supabase, owner.current, blob)
+      const url = await blobToDataUrl(blob)
+      setImages(m => ({ ...m, [path]: url }))
+      setQuestions(rows => rows.map((q, i) => i === index ? { ...q, images: q.images.map((p, k) => k === option ? path : p) } : q))
+      setMessage('')
+    } catch (e) { setMessage(say(e)) }
+  }
   const change = (index: number, patch: Partial<BuilderQuestion>) => setQuestions(rows => rows.map((q, i) => i === index ? { ...q, ...patch } : q))
-  const changeType = (index: number, type: QuestionType) => change(index, { type, choices: hasChoices(type) ? (questions[index].choices.length ? questions[index].choices : type === 'radio' ? ['', ''] : ['']) : [] })
+  const changeType = (index: number, type: QuestionType) => change(index, { type, choices: hasChoices(type) || type === 'picture' ? (questions[index].choices.length ? questions[index].choices : type === 'radio' || type === 'picture' ? ['', ''] : ['']) : [], images: type === 'picture' ? (questions[index].images.length ? questions[index].images : ['', '']) : [] })
 
   async function save(): Promise<string | undefined> {
     if (!supabase) return
@@ -149,6 +178,16 @@ function Builder({ initial, onSaved, onPublished }: {
         <label>Answer type<select value={q.type} onChange={e => changeType(i, e.target.value as QuestionType)}>{QUESTION_TYPES.map(t => <option key={t.type} value={t.type}>{t.label}</option>)}</select></label>
         <label className="survey-required"><input type="checkbox" checked={q.required} onChange={e => change(i, { required: e.target.checked })} /> Required</label>
         {hasChoices(q.type) && <label>Choices (one per line{q.type === 'radio' ? ', 2 to 10' : ''})<textarea rows={3} value={q.choices.join('\n')} onChange={e => change(i, { choices: e.target.value.split('\n') })} /></label>}
+        {q.type === 'picture' && <div className="survey-picture-options">
+          {q.choices.map((label, k) => <div key={k} className="survey-picture-option">
+            {q.images[k] && images[q.images[k]] ? <img src={images[q.images[k]]} alt="" /> : <span className="survey-picture-empty">{q.images[k] ? 'Loading…' : 'No picture'}</span>}
+            <label>Label<input maxLength={60} value={label} onChange={e => change(i, { choices: q.choices.map((c, n) => n === k ? e.target.value : c) })} /></label>
+            <label className="survey-picture-upload">{q.images[k] ? 'Replace picture' : 'Upload picture'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPicture(i, k, f) }} /></label>
+            <button type="button" disabled={q.choices.length <= 2} aria-label={'Remove picture option ' + (k + 1)} onClick={() => change(i, { choices: q.choices.filter((_, n) => n !== k), images: q.images.filter((_, n) => n !== k) })}>Remove</button>
+          </div>)}
+          <button type="button" disabled={q.choices.length >= 8} onClick={() => change(i, { choices: [...q.choices, ''], images: [...q.images, ''] })}>+ Add picture option</button>
+          <p className="admin-subtle">2 to 8 options. Pictures are resized to small files; a picture cannot be changed after the survey is published (publish a new version instead).</p>
+        </div>}
         {q.type === 'scale' && <div className="survey-scale-options">
           <label>Steps<select value={q.scaleSteps} onChange={e => change(i, { scaleSteps: Number(e.target.value) as ScaleSteps })}><option value={3}>1 to 3</option><option value={5}>1 to 5</option><option value={10}>1 to 10</option></select></label>
           <label>Low end label (optional)<input maxLength={40} value={q.lowLabel} placeholder="Poor" onChange={e => change(i, { lowLabel: e.target.value })} /></label>
@@ -167,7 +206,7 @@ function Builder({ initial, onSaved, onPublished }: {
       <button type="button" className="admin-primary" disabled={busy || problems.length > 0} onClick={() => void publish()}>Publish</button>
     </div>
     {preview && (problems.length === 0
-      ? <Suspense fallback={<p role="status">Loading preview…</p>}><SurveyPreview definition={definition} /></Suspense>
+      ? <Suspense fallback={<p role="status">Loading preview…</p>}><SurveyPreview definition={withImages(definition, images)} /></Suspense>
       : <p className="admin-subtle">Fix the points above to see the preview.</p>)}
   </div>
 }
