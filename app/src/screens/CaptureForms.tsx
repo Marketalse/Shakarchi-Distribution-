@@ -179,7 +179,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
         <div className="survey-selected-type"><strong>{version.title}</strong><button type="button" className="link" disabled={busy} onClick={()=>change({version_id:'',brand_id:'',product_id:'',contract:undefined,raw_answers:{}})}>Change survey type</button></div>
         {version.definition ? <div className="form">
           <fieldset disabled={busy} className="retail-fields form">
-            <label>Competitor brand<select required value={draft.brand_id} onChange={e=>change({brand_id:e.target.value,product_id:''})}><option value="">Choose competitor</option>{reference.brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+            <label>Competitor brand<select required value={draft.brand_id} onChange={e=>{setError('');change({brand_id:e.target.value,product_id:''})}}><option value="">Choose competitor</option>{reference.brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             {(reference.products??[]).some(p=>p.brand_id===draft.brand_id) && <label>Product (optional)<select value={draft.product_id??''} onChange={e=>change({product_id:e.target.value})}><option value="">Not listed</option>{(reference.products??[]).filter(p=>p.brand_id===draft.brand_id).map(p=><option key={p.id} value={p.id}>{p.product_line} · {p.flavour}</option>)}</select></label>}
           </fieldset>
           <Suspense fallback={<p role="status">Loading survey…</p>}>

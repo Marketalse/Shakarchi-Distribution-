@@ -15,6 +15,8 @@
 .survey-fill .sd-selectbase__label .sd-item__decorator { display:none; }
 .survey-fill .sd-selectbase__label .sd-item__control-label { font-weight:600; margin:0; padding:0; }
 .survey-fill .sd-item--checked .sd-selectbase__label { background:var(--lime,#c8f04a); border-color:var(--ink,#1d2a44); }
-.survey-fill .sd-rating { display:flex; flex-wrap:wrap; gap:6px; }
-.survey-fill .sd-rating__item { flex:1 1 0; min-width:44px; min-height:48px; border-radius:12px; font-weight:700; }
+.survey-fill .sd-rating fieldset { display:flex; flex-wrap:wrap; gap:6px; border:0; padding:0; margin:0; min-width:0; }
+.survey-fill .sd-rating__min-text, .survey-fill .sd-rating__max-text { order:1; flex:0 0 calc(50% - 8px); margin:0 !important; padding:0 !important; font-size:13px; color:#556070; }
+.survey-fill .sd-rating__max-text { order:2; text-align:right; }
+.survey-fill .sd-rating__item { flex:1 1 44px; min-width:0 !important; min-height:48px; border-radius:12px; font-weight:700; }
 .survey-fill .sd-rating__item--selected { background:var(--lime,#c8f04a) !important; color:var(--ink,#1d2a44) !important; border-color:var(--ink,#1d2a44) !important; }
