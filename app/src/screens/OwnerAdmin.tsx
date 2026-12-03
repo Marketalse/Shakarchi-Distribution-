@@ -7,9 +7,9 @@ import {offlineOwner} from '../lib/offline'
 import {archiveRejectedRate,inspectPendingRate,manualRateRequest,clearMatchingRatePointer,type RatePendingState} from '../lib/rate-pending'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { openSharedVisit } from '../lib/shared-visit'
 import { supabase } from '../lib/supabase'
 import { formatUsd, localToUsd } from '../lib/money'
+import { parseImportRows } from '../lib/import-rows'
 import { collectionReasonProblem, operation, soloApi, type CollectionRequest, type Operation } from '../lib/solo-api'
 
 type Row = Record<string, unknown> & { id?: string; order_id?: string }
@@ -32,7 +32,7 @@ async function readTable(table: string): Promise<Row[]> {
   }
 }
 
-export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnly=false,builderOnly=false}:{section?:string;embedded?:boolean;onChanged?:()=>void;productId?:string;editorOnly?:boolean;builderOnly?:boolean}={}) {
+export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnly=false}:{section?:string;embedded?:boolean;onChanged?:()=>void;productId?:string;editorOnly?:boolean}={}) {
   const [params] = useSearchParams()
   const [tab, setTab] = useState(section??'Collections')
   const [rows, setRows] = useState<Record<string, Row[]>>({})
@@ -49,14 +49,11 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
   const [clock, setClock] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(timer) }, [])
   const [orderId, setOrderId] = useState(params.get('invoice') || '')
-  const [preview, setPreview] = useState<{ kind: 'brands' | 'products' | 'observations'; rows: Record<string, unknown>[] }>()
+  const [preview, setPreview] = useState<{ kind: 'brands' | 'products'; rows: Record<string, unknown>[] }>()
   const [editingProduct, setEditProduct] = useState<Row>()
   const [productBrandChoice, setProductBrandId] = useState<string>()
   const editProduct=productId?rows.products?.find(row=>row.id===productId):editingProduct
   const productBrandId=productBrandChoice??String(editProduct?.brand_id||'')
-  const [versionId, setVersionId] = useState('')
-  const [questions, setQuestions] = useState([{ id: crypto.randomUUID(), label: '', type: 'text', required: true, options: '' }])
-  const changeQuestion = (id: string, changes: Partial<(typeof questions)[number]>) => setQuestions(rows => rows.map(q => q.id === id ? { ...q, ...changes } : q))
   // A failed financial request retains its exact payload and operation UUID.
   type Pending = { label: string; command: Operation<unknown> } | null
   const [pendingView, setPendingView] = useState<Pending>(() => {
@@ -111,7 +108,6 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
   const records = (name: string) => rows[name] ?? []
   const productBrand = records('survey_brands').find(row => row.id === productBrandId)
   const invoice = records('solo_invoice_balances').find(row => row.id === orderId)
-  const version = records('survey_versions').find(row => row.id === versionId)
   const ledger = records('payments').filter(row => row.order_id === orderId)
   const receipts = ledger.filter(row => Number(row.amount) > 0 && ['receipt', 'legacy'].includes(String(row.entry_type)))
   const reminder = records('collection_reminders').find(row => row.order_id === orderId)
@@ -217,31 +213,9 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
           }
           break
         }
-        case 'publish': {
-          const definition = questions.map(q => ({ id: q.id, label: q.label.trim(), type: q.type, required: q.required, ...(q.type === 'choice' ? { options: q.options.split('\n').map(v => v.trim()).filter(Boolean) } : {}) }))
-          await perform('Survey version', { title: get('title'), questions: definition },
-            command => api.publishSurvey(command as Parameters<typeof api.publishSurvey>[0]))
-          break
-        }
-        case 'run': {
-          if (!version) throw Error('Select a survey version.')
-          const questions = version.questions as { id: string; type: string }[]
-          const answers = Object.fromEntries(questions.flatMap(question => {
-            const value = get('answer:' + question.id)
-            if (!value) return []
-            return [[question.id, question.type === 'boolean' ? value === 'true' : question.type === 'number' ? Number(value) : value]]
-          }))
-          await perform('Survey answers', {
-            version_id: versionId, outlet_id: get('outlet_id'), visit_id: await openSharedVisit(supabase, get('outlet_id'), 'survey'), brand_id: get('brand_id'), answers,
-          }, command => api.submitSurvey(command as Parameters<typeof api.submitSurvey>[0]))
-          break
-        }
         case 'import': {
-          const parsed = JSON.parse(get('rows'))
-          if (!Array.isArray(parsed) || !parsed.length || parsed.length > 500 || parsed.some(row => !row || Array.isArray(row) || typeof row !== 'object')) {
-            throw Error('Provide 1 to 500 JSON row objects.')
-          }
-          setPreview({ kind: get('kind') as 'brands' | 'products' | 'observations', rows: parsed })
+          const parsed = parseImportRows(get('rows'))
+          setPreview({ kind: get('kind') as 'brands' | 'products', rows: parsed })
           break
         }
       }
@@ -272,13 +246,11 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       if (label === 'Product update') return api.updateProduct(command as Parameters<typeof api.updateProduct>[0])
       if (label === 'Collection') return api.postCollection(command as Parameters<typeof api.postCollection>[0])
       if (label === 'Reminder') return api.rescheduleReminder(command as Parameters<typeof api.rescheduleReminder>[0])
-      if (label === 'Survey version') return api.publishSurvey(command as Parameters<typeof api.publishSurvey>[0])
-      if (label === 'Survey answers') return api.submitSurvey(command as Parameters<typeof api.submitSurvey>[0])
       return api.importData(command as Parameters<typeof api.importData>[0])
     })
   }
   const formProps = { onSubmit: (event: FormEvent<HTMLFormElement>) => void submit(event), className: 'form' }
-  const submitButton = <button className="primary" disabled={busy}>{busy ? 'Saving…' : builderOnly ? 'Publish version' : 'Save'}</button>
+  const submitButton = <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
 
   return <main className={embedded?'admin-module':undefined}>
     {!embedded && <><h1>Admin hub</h1>
@@ -286,7 +258,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
     <Link className="card card-link" to="/admin/clients">Clients <span aria-hidden="true">→</span></Link>
     <label className="owner-section">Section
       <select value={tab} onChange={event => { setTab(event.target.value); setError(''); setNotice('') }}>
-        {['Collections', 'Exchange rate', 'Products', 'Brands', 'Surveys', 'Imports', 'Observations'].map(label => <option key={label}>{label}</option>)}
+        {['Collections', 'Exchange rate', 'Products', 'Brands', 'Imports'].map(label => <option key={label}>{label}</option>)}
       </select>
     </label></>}
     {loadError && <><p className="error" role="alert">Could not load records. Try again.</p>
@@ -318,7 +290,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       <label>Invoice<select value={orderId} onChange={event => { setOrderId(event.target.value); setUsdAmount('') }}>
         <option value="">Choose invoice</option>
         {records('solo_invoice_balances').map(row => <option key={row.id} value={row.id}>
-          {retailReferenceText(invoiceRetailReference(row,records('outlets')))} · Invoice #{format(row.invoice_no)} · {format(row.payment_status)} · {format(row.outstanding)} USD
+          {retailReferenceText(invoiceRetailReference(row,records('outlets')))} · Invoice #{format(row.invoice_no)} · {format(row.payment_status)} · {row.outstanding == null ? '—' : formatUsd(String(row.outstanding))}
         </option>)}
       </select></label>
       {invoice && <>
@@ -397,45 +369,9 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
         {submitButton}
       </form>
     </>}
-    {tab === 'Surveys' && <>
-      {!builderOnly&&<h2>Publish a fixed survey version</h2>}
-      <form {...formProps} data-kind="publish">
-        <label>Title<input name="title" required /></label>
-        {questions.map((q,index) => <fieldset key={q.id}>
-          <legend>Question {index + 1}</legend>
-          <label>Question label<input required value={q.label} onChange={e => changeQuestion(q.id,{ label: e.target.value })} /></label>
-          <label>Answer type<select value={q.type} onChange={e => changeQuestion(q.id,{ type:e.target.value })}>{['text','number','boolean','choice'].map(type => <option key={type}>{type}</option>)}</select></label>
-          <label><input type="checkbox" checked={q.required} onChange={e => changeQuestion(q.id,{required:e.target.checked})} />Required</label>
-          {q.type === 'choice' && <label>Choices · one per line<textarea required value={q.options} onChange={e => changeQuestion(q.id,{options:e.target.value})} /></label>}
-          {questions.length > 1 && <button type="button" onClick={() => setQuestions(rows => rows.filter(row => row.id !== q.id))}>Remove question</button>}
-        </fieldset>)}
-        <button type="button" disabled={questions.length >= 50} onClick={() => setQuestions(rows => [...rows,{id:crypto.randomUUID(),label:'',type:'text',required:true,options:''}])}>Add question</button>
-        <p>Publishing creates a permanent version. Publish another version to change a form without changing past answers.</p>
-        {submitButton}
-      </form>
-      {!builderOnly&&<><h2>Capture answers</h2>
-      <label>Version<select value={versionId} onChange={event => setVersionId(event.target.value)}>
-        <option value="">Choose version</option>{records('survey_versions').map(row => <option key={row.id} value={row.id}>{format(row.title)} · {row.id}</option>)}
-      </select></label>
-      {version && <form {...formProps} data-kind="run" key={versionId}>
-        <label>Client<select name="outlet_id" required><option value="">Choose client</option>{records('outlets').map(row =>
-          <option key={row.id} value={row.id}>{format(row.retail_name)}</option>)}</select></label>
-        <label>Competitor brand<select name="brand_id" required><option value="">Choose competitor</option>
-          {records('survey_brands').filter(row => !row.is_own && row.active).map(row =>
-            <option key={row.id} value={row.id}>{format(row.name)}</option>)}
-        </select></label>
-        <p>Submitting starts or reuses the active visit for this client.</p>
-        {(version.questions as { id: string; label: string; type: string; required: boolean; options?: string[] }[]).map(question =>
-          <label key={question.id}>{question.label}{question.type === 'choice' || question.type === 'boolean'
-            ? <select name={'answer:' + question.id} required={question.required}><option value="">Choose</option>
-              {(question.type === 'boolean' ? ['true', 'false'] : question.options || []).map(value => <option key={value}>{value}</option>)}</select>
-            : <input name={'answer:' + question.id} type={question.type === 'number' ? 'number' : 'text'} step="any" required={question.required} />}</label>)}
-        {submitButton}
-      </form>}</>}
-    </>}
     {tab === 'Imports' && <>
       <form {...formProps} data-kind="import">
-        <label>Type<select name="kind">{['brands', 'products', 'observations'].map(kind => <option key={kind}>{kind}</option>)}</select></label>
+        <label>Type<select name="kind">{['brands', 'products'].map(kind => <option key={kind}>{kind}</option>)}</select></label>
         <label>Rows · JSON<textarea name="rows" rows={10} required /></label>
         <button disabled={busy}>Preview rows</button>
       </form>
@@ -446,23 +382,6 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
           if (client) void perform('Import', { ...preview, currency: 'USD' }, command => soloApi(client).importData(command as Parameters<ReturnType<typeof soloApi>['importData']>[0]))
         }}>Commit batch</button>
       </section>}
-    </>}
-    {tab === 'Observations' && <>
-      <h2>Completed survey forms</h2>
-      <ul>{records('survey_runs').map(row => {
-        const form = records('survey_versions').find(v => v.id === row.version_id)
-        const client = records('outlets').find(v => v.id === row.outlet_id)
-        const brand = records('survey_brands').find(v => v.id === row.brand_id)
-        return <li key={row.id}><strong>{format(form?.title)}</strong> · {format(client?.retail_name)} · {format(brand?.name)} · {date(row.created_at)}
-          <dl>{((form?.questions ?? []) as {id:string;label:string}[]).map(q => <div key={q.id}><dt>{q.label}</dt><dd>{format((row.answers as Record<string,unknown>)?.[q.id])}</dd></div>)}</dl>
-        </li>
-      })}</ul>
-      <p>Imports accept competitor_price, new_brand and promotion observations. Supply outlet_id, visit_id, approved competitor brand_id and product_id, then price or offer, availability, facings and shelf_width_cm.</p>
-      <ul>{records('market_observations').map(row => <li key={row.id}>
-        {format(row.brand)} · {format(row.model)} · {format(row.price)} USD · {format(row.offer)} · {date(row.created_at)}
-        <br />Availability {format(row.available)} · Facings {format(row.facings)} · Shelf cm {format(row.shelf_width_cm)}
-      </li>)}</ul>
-      <button onClick={() => setTab('Imports')}>Import observations</button>
     </>}
   </main>
 }

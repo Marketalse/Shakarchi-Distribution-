@@ -71,6 +71,10 @@ export function soloApi(client: SupabaseClient) {
       version_id: string; outlet_id: string; visit_id: string; brand_id: string; product_id?: string
       answers: Record<string, string | number | boolean>
     }>) => call<{ run_id: string }>('submit_solo_survey', command),
+    saveSurveyDraft: (command: Operation<Record<string, unknown>>) => call<{ template_id: string }>('save_solo_survey_draft', command),
+    publishSurveyDraft: (command: Operation<{ template_id: string }>) => call<{ version_id: string; version_no: number; template_id: string }>('publish_solo_survey_draft', command),
+    archiveSurvey: (command: Operation<{ template_id: string; archived: boolean }>) => call<{ template_id: string; archived: boolean }>('archive_solo_survey', command),
+    submitSurveyV2: (command: Operation<Record<string, unknown>>) => call<{ run_id: string }>('submit_solo_survey_v2', command),
     publishRate: (command: Operation<{ exchange_rate_used: string; rate_source: string; valid_until: string }>) =>
       call<{ rate_version_id: string }>('publish_solo_fx_rate', command),
     updateProduct: (command: Operation<Record<string, unknown>>) =>

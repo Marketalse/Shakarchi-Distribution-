@@ -6,7 +6,7 @@ import { operationalReport, reportingWindow, inReportingWindow, type ReportingPe
 export const managerNavigation = [
   { label: 'Workspace', items: [['', 'Manager Home', 'home'], ['activity', 'Field Activity', 'pin'], ['clients', 'Customers', 'shop']] },
   { label: 'Sales & finance', items: [['orders', 'Orders & Invoices', 'cart'], ['collections', 'Collections', 'wallet']] },
-  { label: 'Build', items: [['catalog', 'Product Catalog', 'box'], ['surveys', 'Surveys & Responses', 'file'], ['imports', 'Bulk Import', 'upload'], ['areas', 'Service Areas', 'pin']] },
+  { label: 'Build', items: [['catalog', 'Product Catalog', 'box'], ['survey-lab', 'Survey Build Lab', 'file'], ['imports', 'Bulk Import', 'upload'], ['areas', 'Service Areas', 'pin']] },
   { label: 'Intelligence', items: [['reports', 'Reports', 'chart'], ['advisor', 'AI Advisor', 'spark']] },
   { label: 'Administration', items: [['settings', 'Settings', 'settings']] },
 ]
@@ -16,8 +16,8 @@ export function managerActivity(data: AdminData, period: ReportingPeriod, at: Da
   const range = reportingWindow(period, at)
   const rows: ActivityItem[] = [
     ...(data.visits ?? []).flatMap(v => [{key:'start:'+v.id,kind:'Visit started',at:v.checked_in_at,outletId:v.outlet_id,href:'/admin/clients/'+v.outlet_id}, ...(v.checked_out_at ? [{key:'finish:'+v.id,kind:'Visit completed',at:v.checked_out_at,outletId:v.outlet_id,href:'/admin/clients/'+v.outlet_id}] : [])]),
-    ...data.runs.map(r => ({key:'form:'+r.id,kind:'Survey received',at:r.created_at,outletId:r.outlet_id,href:'/admin/surveys/observations'})),
-    ...data.observations.map(r => ({key:'observation:'+r.id,kind:'Market observation',at:r.created_at,outletId:r.outlet_id,href:'/admin/surveys/observations'})),
+    ...data.runs.map(r => ({key:'form:'+r.id,kind:'Survey received',at:r.created_at,outletId:r.outlet_id,href:'/admin/survey-lab'})),
+    ...data.observations.map(r => ({key:'observation:'+r.id,kind:'Market observation',at:r.created_at,outletId:r.outlet_id,href:'/admin/survey-lab'})),
     ...data.invoices.map(i => ({key:'invoice:'+i.id,kind:'Invoice issued',at:i.created_at,outletId:i.outlet_id,href:'/admin/orders?invoice='+i.id,label:'INV-'+String(i.invoice_no).padStart(4,'0')})),
   ]
   return rows.filter(r => inReportingWindow(r.at, range)).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.key.localeCompare(b.key))

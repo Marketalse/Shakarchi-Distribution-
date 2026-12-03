@@ -1,0 +1,31 @@
+/* Phone survey (SurveyJS): keep it inside the screen width and use the app's colours. */
+.survey-fill { min-width:0; max-width:100%; overflow-x:hidden; }
+.survey-fill .sd-root-modern { min-width:0 !important; width:100%; --primary:#1d2a44; --primary-light:rgba(200,240,74,.35); --primary-foreground:#fff; }
+.survey-fill .sd-container-modern { max-width:100%; padding:0; }
+.survey-fill .sd-body, .survey-fill .sd-body__page { padding-left:0 !important; padding-right:0 !important; max-width:100%; }
+.survey-fill .sd-title.sd-container-modern__title { padding:8px 0; }
+.survey-fill input[type=button], .survey-fill .sd-btn--action, .survey-fill .sd-navigation__complete-btn { background:var(--lime,#c8f04a) !important; color:var(--ink,#1d2a44) !important; font-weight:600; border-radius:12px; }
+.survey-fill .sd-navigation__complete-btn *, .survey-fill .sd-btn--action * { color:var(--ink,#1d2a44) !important; }
+.form > .survey-fill, .form > div { min-width:0; }
+
+/* Tap formats: Multiple choice and Yes/No as large buttons, Scale as a row of numbers. */
+.survey-fill .sd-selectbase { display:flex; flex-wrap:wrap; gap:8px; border:0; padding:0; margin:0; min-width:0; }
+.survey-fill .sd-selectbase__item { flex:1 1 40%; min-width:0; margin:0 !important; padding:0 !important; }
+.survey-fill .sd-selectbase__label { display:flex !important; align-items:center; justify-content:center; text-align:center; min-height:48px; padding:10px 14px; border:2px solid #e1e5eb; border-radius:14px; background:#fff; box-sizing:border-box; width:100%; cursor:pointer; }
+.survey-fill .sd-selectbase__label .sd-item__decorator { display:none; }
+.survey-fill .sd-selectbase__label .sd-item__control-label { font-weight:600; margin:0; padding:0; }
+.survey-fill .sd-item--checked .sd-selectbase__label { background:var(--lime,#c8f04a); border-color:var(--ink,#1d2a44); }
+.survey-fill .sd-rating fieldset { display:flex; flex-wrap:wrap; gap:6px; border:0; padding:0; margin:0; min-width:0; }
+.survey-fill .sd-rating__min-text, .survey-fill .sd-rating__max-text { order:1; flex:0 0 calc(50% - 8px); margin:0 !important; padding:0 !important; font-size:13px; color:#556070; }
+.survey-fill .sd-rating__max-text { order:2; text-align:right; }
+.survey-fill .sd-rating__item { flex:1 1 44px; min-width:0 !important; min-height:48px; border-radius:12px; font-weight:700; }
+.survey-fill .sd-rating__item--selected { background:var(--lime,#c8f04a) !important; color:var(--ink,#1d2a44) !important; border-color:var(--ink,#1d2a44) !important; }
+
+/* Picture choice: two tiles per row, picture above its label. */
+.survey-fill .sd-imagepicker { display:flex; flex-wrap:wrap; gap:10px; border:0; padding:0; margin:0; min-width:0; }
+.survey-fill .sd-imagepicker__item { flex:1 1 calc(50% - 5px); max-width:calc(50% - 5px); min-width:0; margin:0 !important; }
+.survey-fill .sd-imagepicker__label { display:block; border:2px solid #e1e5eb; border-radius:14px; overflow:hidden; background:#fff; width:100%; box-sizing:border-box; cursor:pointer; }
+.survey-fill .sd-imagepicker__image, .survey-fill .sd-imagepicker__image-container { width:100% !important; max-width:100%; }
+.survey-fill .sd-imagepicker__image { height:110px !important; object-fit:cover; display:block; }
+.survey-fill .sd-imagepicker__text { display:block; padding:8px 10px; font-weight:600; text-align:center; }
+.survey-fill .sd-imagepicker__item--checked .sd-imagepicker__label { border-color:var(--ink,#1d2a44); background:var(--lime,#c8f04a); }

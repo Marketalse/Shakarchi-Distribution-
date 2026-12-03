@@ -26,7 +26,7 @@ export default defineConfig(({mode}) => {
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,webp,json}'], navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/api(?:\/|$)/,/^\/admin(?:\/|$)/] },
+      workbox: { maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, globPatterns: ['**/*.{js,css,html,png,svg,webp,json}'], navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/api(?:\/|$)/,/^\/admin(?:\/|$)/] },
     })]),
   ],
   build: admin ? {outDir:'dist-admin',rollupOptions:{input:resolve('admin.html')}} : undefined,

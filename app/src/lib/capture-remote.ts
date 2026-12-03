@@ -9,7 +9,7 @@ export function captureRemote(client: SupabaseClient): CaptureRemote {
    return String(data)
   },
   async submit(id,request) {
-   const {data,error}=await client.rpc('submit_solo_survey',{p_operation:id,p_request:request})
+   const {data,error}=await client.rpc(request.contract===2?'submit_solo_survey_v2':'submit_solo_survey',{p_operation:id,p_request:request})
    if(error)throw failure(error.message === 'Cannot start or resume this visit' ? {code:error.code,message:'The original visit has ended. Your saved answers are retained for review; do not move an uncertain submission to another visit.'} : error)
    return data
   },
