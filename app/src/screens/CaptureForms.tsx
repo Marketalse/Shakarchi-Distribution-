@@ -14,6 +14,8 @@ import { areaChoices } from '../lib/service-areas'
 import { OUTLET_TYPES } from '../lib/config'
 import { liveQuery } from 'dexie'
 import { answersFromSurvey, rawFromSurvey, surveyDataFromRaw } from '../lib/survey-fill'
+import { shelfVersion } from '../lib/shelf-check'
+import { ShelfCheck } from './ShelfCheck'
 
 /** The survey renderer is a large library, so it loads only when a Survey Build Lab survey is opened. */
 const SurveyFill = lazy(() => import('./SurveyFill'))
@@ -70,6 +72,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
   const writes=useRef(Promise.resolve())
   const [saved,setSaved]=useState<CaptureDraft[]>([])
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
+  const [shelf,setShelf]=useState(false)
   const busyRef=useRef(false)
   const version=reference?.versions.find(v=>v.id===draft?.version_id)
 
@@ -151,6 +154,16 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     }catch(failure){setError(String((failure as Error).message))}
     finally{busyRef.current=false;setBusy(false)}
   }
+  async function shelfSaved(count:number) {
+    setShelf(false);setError('')
+    setNotice(count+(count===1?' answer':' answers')+' saved on this device. Waiting to sync.')
+    await refreshSaved()
+    if(navigator.onLine && supabase){
+      try{await onSyncRequested();setNotice('Shelf check saved and synced.')}
+      catch{setNotice('Saved on this device. Review its status below or retry Sync.')}
+      await refreshSaved()
+    }
+  }
   async function review(row:CaptureDraft) {
     if(!session || busyRef.current)return
     if(draft?.version_id || draft?.brand_id || Object.values(draft?.raw_answers ?? {}).some(Boolean)){setError('Submit your current draft before opening another.');return}
@@ -171,10 +184,12 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     {!reference && <p>Connect and Sync once to save published forms for offline use. Your survey templates have not been created for you.</p>}
     {reference && !reference.versions.length && <p>No published survey yet. Your templates can be added in owner tools when ready.</p>}
     {draft && reference && !session?.finish_requested && <>
-      {!version && reference.versions.length>0 ? <section className="survey-type-menu" aria-labelledby="survey-type-title">
+      {shelf && session ? <ShelfCheck reference={reference} session={session} onCancel={()=>setShelf(false)} onSaved={count=>void shelfSaved(count)} />
+      : !version && reference.versions.length>0 ? <section className="survey-type-menu" aria-labelledby="survey-type-title">
         <h3 id="survey-type-title">Choose a survey type</h3>
         <p className="muted">Only published templates synced to this device are listed.</p>
-        <div>{reference.versions.map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',product_id:'',contract:v.definition?2:undefined,raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}</div>
+        <div>{reference.versions.map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',product_id:'',contract:v.definition?2:undefined,raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}
+          {(reference.products?.length ?? 0)>0 && shelfVersion(reference.versions) && <button type="button" disabled={busy} className="survey-type-option" onClick={()=>{setError('');setShelf(true)}}><MobileIcon name="check" size={20}/><span>Competitor shelf check (price and flavors)</span><span aria-hidden="true">›</span></button>}</div>
       </section> : version ? <>
         <div className="survey-selected-type"><strong>{version.title}</strong><button type="button" className="link" disabled={busy} onClick={()=>change({version_id:'',brand_id:'',product_id:'',contract:undefined,raw_answers:{}})}>Change survey type</button></div>
         {version.definition ? <div className="form">
@@ -189,11 +204,24 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
           </Suspense>
         </div> : null}</> : null}
     </>}
-    {saved.some(d=>!['editing','superseded','cancelled'].includes(d.status)) && <section aria-label="Saved survey status"><h3>Saved surveys</h3><ul className="plain">{saved.filter(d=>!['editing','superseded','cancelled'].includes(d.status)).map(d=><li key={d.id}>
-      <strong>{reference?.versions.find(v=>v.id===d.version_id)?.title??'Saved form'}</strong> · {d.status==='synced'?'Synced':d.status==='rejected'?'Needs review':'Waiting to sync'}
-      {d.last_error && <p className="error">{d.last_error}</p>}{d.status==='rejected' && <button disabled={busy} onClick={()=>void review(d)}>Review answers</button>}
+    {saved.some(d=>!['editing','superseded','cancelled'].includes(d.status)) && <section aria-label="Saved survey status"><h3>Saved surveys</h3><ul className="plain">{savedGroups(saved,reference).map(g=><li key={g.key}>
+      <strong>{g.title}{g.count>1?' × '+g.count:''}</strong> · {g.status==='synced'?'Synced':g.status==='rejected'?'Needs review':'Waiting to sync'}
+      {g.draft.last_error && <p className="error">{g.draft.last_error}</p>}{g.status==='rejected' && <button disabled={busy} onClick={()=>void review(g.draft)}>Review answers</button>}
     </li>)}</ul></section>}
     <div className="row"><button disabled={busy || !navigator.onLine} onClick={()=>void retry()}>Sync saved surveys</button>{session && !session.finish_requested && <button disabled={busy} onClick={()=>void finish()}>Finish survey visit</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
   </section>
+}
+
+/** Saved drafts listed as one line per survey and status (a shelf check saves one answer per flavor); a rejected draft always stays on its own line so it can be reviewed. */
+function savedGroups(saved:CaptureDraft[],reference?:CaptureReference){
+  const groups:{key:string;title:string;status:CaptureDraft['status'];count:number;draft:CaptureDraft}[]=[]
+  for(const d of saved.filter(d=>!['editing','superseded','cancelled'].includes(d.status))){
+    const title=reference?.versions.find(v=>v.id===d.version_id)?.title??'Saved form'
+    const key=d.status==='rejected'?d.id:title+'|'+d.status
+    const hit=groups.find(g=>g.key===key)
+    if(hit)hit.count++
+    else groups.push({key,title,status:d.status,count:1,draft:d})
+  }
+  return groups
 }
