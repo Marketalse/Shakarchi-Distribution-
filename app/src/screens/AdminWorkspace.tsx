@@ -12,7 +12,8 @@ import {managementReport} from '../lib/management-report';
 import {catalogSales} from '../lib/catalog-report';
 import {PAGE_SIZES, pageSlice, activeSwitchRequest} from '../lib/catalog-display';
 import {operation, soloApi} from '../lib/solo-api';
-import {AdminNotifications} from './AdminNotifications';
+import {AdminNotifications} from './AdminNotifications'
+import {AdminAwaiting} from './AdminAwaiting';
 import {discardRejectedCommand, DISCARDABLE_EXCLUDES, type PendingCommand} from '../lib/commands';
 import {clientPaymentStatus} from '../lib/invoice-display';
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
