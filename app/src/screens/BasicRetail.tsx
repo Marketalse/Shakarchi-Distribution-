@@ -1,6 +1,6 @@
 import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
-import {DispatchNoteButton,CartDispatchNoteButton} from './DispatchNoteButton'
+import {CartDispatchNoteButton} from './DispatchNoteButton'
 import {CreateOrderInvoice,AwaitingInvoices} from './OrderInvoice'
 import {ORDER_SPLIT} from '../lib/config'
 import {clientDebt} from '../lib/invoice-display'
@@ -145,7 +145,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
           <MobileIcon name={action.icon} size={22}/><span>{action.label}</span>
         </button>)}
       </nav>
-      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p>{ORDER_SPLIT?<><DispatchNoteButton orderId={confirmation.id} retail={retail} submitted/><CreateOrderInvoice soloOrderId={confirmation.id}/></>:<><InvoicePdfActions invoiceId={confirmation.id}/><DispatchNoteButton orderId={confirmation.id} retail={retail}/><Link to={'/orders?invoice='+confirmation.id}>View invoice</Link></>}<button className="link" onClick={()=>setConfirmation(undefined)}>Dismiss</button></section>}
+      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p>{ORDER_SPLIT?<CreateOrderInvoice soloOrderId={confirmation.id}/>:<><InvoicePdfActions invoiceId={confirmation.id}/><Link to={'/orders?invoice='+confirmation.id}>View invoice</Link></>}<button className="link" onClick={()=>setConfirmation(undefined)}>Dismiss</button></section>}
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
       {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone ? toEnglishDigits(retail.owner_phone) : 'Owner phone not recorded'}</p><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
       {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} /></>}
