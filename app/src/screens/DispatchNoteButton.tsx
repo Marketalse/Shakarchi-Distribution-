@@ -23,3 +23,20 @@ export function DispatchNoteButton({orderId,retail,submitted=false}:{orderId:str
  }
  return <><button type="button" onClick={()=>void share()}>Dispatch note</button>{msg&&<p className="muted" role="status">{msg}</p>}</>
 }
+
+type CartItem={brand:string;product_line:string;flavour:string;packs:number}
+/** Warehouse note from the order being taken, before anything is submitted, so preparing can start while the rep is still at the store. Saves nothing. */
+export function CartDispatchNoteButton({retail,items}:{retail:Outlet;items:CartItem[]}){
+ const [msg,setMsg]=useState('')
+ async function share(){
+  setMsg('')
+  try{
+   if(!items.length)throw Error('Add at least one item first.')
+   const lines:Line[]=items.map(i=>({quantity:Math.round(i.packs*2),product_snapshot:{flavour:i.flavour,brand:i.brand,product_line:i.product_line,contract_version:2,base_uom:'half_pack'}}))
+   const hasPoint=Number.isFinite(retail.lat)&&Number.isFinite(retail.lng)
+   const text=dispatchNote({store:retail.retail_name,phone:retail.owner_phone||retail.shop_phone||'—',location:hasPoint?`https://www.google.com/maps?q=${retail.lat},${retail.lng}`:[retail.area,retail.province].filter(Boolean).join(', ')||'—'},lines)
+   if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);setMsg('Dispatch note copied.')}
+  }catch(e){if((e as Error).name!=='AbortError')setMsg('Could not share the dispatch note: '+((e as Error).message||String(e)))}
+ }
+ return <><button type="button" onClick={()=>void share()}>Send dispatch note to warehouse</button>{msg&&<p className="muted" role="status">{msg}</p>}</>
+}

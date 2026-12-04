@@ -1,6 +1,6 @@
 import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
-import {DispatchNoteButton} from './DispatchNoteButton'
+import {DispatchNoteButton,CartDispatchNoteButton} from './DispatchNoteButton'
 import {CreateOrderInvoice,AwaitingInvoices} from './OrderInvoice'
 import {ORDER_SPLIT} from '../lib/config'
 import {clientDebt} from '../lib/invoice-display'
@@ -153,7 +153,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}
       {tab === 'Order' && visitError && <p className="error" role="alert">{visitError}</p>}
-      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} reviewBack={reviewBack} onReviewingChange={setOrderReviewing} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onVisitTaken={()=>setVisitRefresh(n=>n+1)} onSurvey={()=>setTab('Survey forms')} />}
+      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} retail={retail} reviewBack={reviewBack} onReviewingChange={setOrderReviewing} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onVisitTaken={()=>setVisitRefresh(n=>n+1)} onSurvey={()=>setTab('Survey forms')} />}
             {tab === 'Order' && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
     </main>
   )
@@ -184,7 +184,7 @@ function ClientInvoiceHistory({outletId,revision}:{outletId:string;revision:numb
   return <section className="card journey-card"><h2>Customer Journey</h2><p className="muted">Recent invoices</p>{error?<p role="alert">{error}</p>:!data?<p role="status">Loading invoices…</p>:!data.length?<p>No invoices yet.</p>:<table className="invoice-summary"><thead><tr><th>Invoice date</th><th>Invoice amount</th></tr></thead><tbody>{[...data].sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(row=><tr key={row.id}><td>{new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',dateStyle:'medium'}).format(new Date(row.created_at))}</td><td><Link to={'/orders?invoice='+row.id} aria-label={'Open invoice details for '+new Date(row.created_at).toLocaleDateString('en-GB')}>{money(row.total)}</Link></td></tr>)}</tbody></table>}</section>
 }
 
-export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,ownerId,cacheVersion,reviewBack=0,onReviewingChange }: { reviewBack?: number; onReviewingChange?: (reviewing: boolean) => void; outletId: string; visitId: string; onVisitTaken?:()=>void; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
+export function OrderForm({ retail,outletId, visitId, onSaved,onSurvey,onVisitTaken,ownerId,cacheVersion,reviewBack=0,onReviewingChange }: { retail: Outlet; reviewBack?: number; onReviewingChange?: (reviewing: boolean) => void; outletId: string; visitId: string; onVisitTaken?:()=>void; onSaved: (invoice:{order_id:string;invoice_no:number}) => void;onSurvey:()=>void; ownerId:string;cacheVersion:number }) {
   const [revision, setRevision] = useState(0)
   const catalog = useRows(()=>fieldCatalog(db,supabase),`${revision}:${cacheVersion}`,'catalog')
   const rates = useRows(() => fieldTable<FxVersion>(db, 'fx_rate_versions').then(rows => rows ?? []), String(cacheVersion), 'fx-rates')
@@ -361,6 +361,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
           <strong>{paymentSummary ? money(paymentSummary.remaining) : '—'}</strong></div>
         </>}
         <label>Next visit<input type="date" value={nextVisit} onChange={e => setNextVisit(e.target.value)} /></label>
+        <CartDispatchNoteButton retail={retail} items={selected.map(i=>({brand:brandOf(i),product_line:i.product_line,flavour:i.flavour||i.product_line,packs:lines[i.id]}))}/>
         <button className="primary" disabled={selected.length === 0 && !pendingAttempt}>
           {ORDER_SPLIT ? (busy ? 'Submitting order…' : 'Submit order') : (busy ? 'Creating invoice…' : 'Submit and create invoice')}
         </button>
