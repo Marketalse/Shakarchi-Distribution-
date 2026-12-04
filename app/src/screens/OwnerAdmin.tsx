@@ -1,3 +1,4 @@
+import { setBrandActive } from '../lib/brand-switch'
 import {automaticSku} from '../lib/automatic-sku'
 import {RetailTag} from './RetailTag'
 import {invoiceRetailReference,retailReferenceText} from '../lib/retail-reference'
@@ -227,10 +228,11 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
   }
   async function toggleBrand(brand: Row) {
     if (!supabase || busy) return
-    setBusy(true)
+    setBusy(true); setError(''); setNotice('')
     try {
-      const { error } = await supabase.from('survey_brands').update({ active: !brand.active }).eq('id', brand.id)
-      if (error) throw Error(error.message)
+      const turnOn = !brand.active
+      const { stillOff } = await setBrandActive(supabase, { id: String(brand.id), is_own: Boolean(brand.is_own) }, turnOn)
+      setNotice(format(brand.name) + (turnOn ? ' and its products are on' : ' and its products are off') + (stillOff ? '. ' + stillOff + ' product(s) stayed off: set a selling price first.' : '.'))
       setRevision(value => value + 1);onChanged?.();return true
     } catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
@@ -362,7 +364,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
     </>}
     {tab === 'Brands' && <>
       <ul>{records('survey_brands').map(row => <li key={row.id}>{format(row.name)} · {row.is_own ? 'Our catalog' : 'Competitor'} · {row.active ? 'Active' : 'Inactive'}
-        <button disabled={busy} onClick={() => void toggleBrand(row)}>Toggle activation</button></li>)}</ul>
+        <button disabled={busy} onClick={() => void toggleBrand(row)}>{row.active ? 'Turn off brand + products' : 'Turn on brand + products'}</button></li>)}</ul>
       <form {...formProps} data-kind="brand">
         <label>Brand name<input name="name" required /></label>
         <label>Classification<select name="is_own"><option value="true">Our catalog</option><option value="false">Competitor</option></select></label>
