@@ -125,8 +125,8 @@ declare prior jsonb; ord public.solo_orders; outlet public.outlets; invoice publ
 begin
   prior:=wsd_private.begin_operation(p_operation,jsonb_build_object('action','invoice_order','payload',p_request));
   if prior is not null then return prior; end if;
-  days:=(p_request->>'terms_days')::numeric;
-  if days is null or days<>trunc(days) or not(days=0 or days between 4 and 10) then
+  days:=coalesce((p_request->>'terms_days')::numeric,0);  -- cash due today is the default and always comes first
+  if days<>trunc(days) or not(days=0 or days between 4 and 10) then
     raise exception 'Choose Cash due today or credit from 4 to 10 days.' using errcode='55000'; end if;
   select * into strict ord from public.solo_orders where id=(p_request->>'solo_order_id')::uuid for update;
   if ord.status<>'submitted' then raise exception 'This order already has an invoice' using errcode='55000'; end if;

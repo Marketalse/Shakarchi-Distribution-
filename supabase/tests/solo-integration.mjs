@@ -502,7 +502,10 @@ assert.equal(due.days,7);assert.equal(due.payment_type,'credit');
 const done=(await usdDb.query('select * from solo_order_summary where id=$1',[splitOp])).rows[0];
 assert.equal(done.status,'invoiced');assert.equal(Number(done.invoice_no),Number(invoiced.invoice_no));
 assert.equal((await usdDb.query('select status from collection_reminders where order_id=$1',[invOp])).rows[0].status,'pending');
-// Cash due today.
+// Cash due today, and cash is the default when terms are not given.
+const defaultOrder=id();await usdRpc('submit_solo_order',defaultOrder,orderReq);
+const defaultInv=id();await usdRpc('invoice_solo_order',defaultInv,{solo_order_id:defaultOrder});
+assert.equal((await usdDb.query("select payment_type,due_date-((now() at time zone 'Asia/Baghdad')::date) as days from orders where id=$1",[defaultInv])).rows[0].days,0);
 const cashOrder=id(),cashSub=await usdRpc('submit_solo_order',cashOrder,orderReq);
 const cashInv=id();await usdRpc('invoice_solo_order',cashInv,{solo_order_id:cashOrder,terms_days:0});
 assert.equal((await usdDb.query("select payment_type from orders where id=$1",[cashInv])).rows[0].payment_type,'cash');
@@ -535,7 +538,7 @@ await assert.rejects(usdRpc('submit_solo_order',id(),orderReq),/permission denie
 await assert.rejects(usdDb.query('select * from solo_orders'),/permission denied/);
 // Existing history is byte-for-byte unchanged apart from the rows added above.
 await usdDb.exec('reset role');
-const newIds=[invOp,cashInv,visitInv,oldPath];
+const newIds=[invOp,cashInv,defaultInv,visitInv,oldPath];
 const after=JSON.stringify({o:(await usdDb.query('select row_to_json(t) as r from orders t where id<>all($1::uuid[]) order by id',[newIds])).rows,l:(await usdDb.query('select row_to_json(t) as r from order_lines t where order_id<>all($1::uuid[]) order by id',[newIds])).rows,p:(await usdDb.query('select row_to_json(t) as r from payments t order by id')).rows});
 assert.equal(after.length>0,true);
 assert.equal(after,splitHistory);
