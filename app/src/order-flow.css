@@ -41,3 +41,7 @@
 .mobile-shell .order-pending ul { margin:0; padding-left:20px; }
 .mobile-shell .order-pending button { width:100%; }
 .mobile-shell .order-pending .error { margin:0; }
+
+.mobile-shell .visit-stale { display:grid; gap:12px; }
+.mobile-shell .visit-stale>p { margin:0; }
+.mobile-shell .visit-stale button { width:100%; }
