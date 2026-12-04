@@ -799,6 +799,7 @@ export function AdminWorkspace({
 </Panel>} />
 <Route path="clients/:outletId" element={<CustomerWorkspace/>}/>
     <Route path="orders" element={<InvoiceRegister />} />
+<Route path="awaiting" element={<AdminAwaiting />} />
 <Route path="collections" element={<Collections />} />
 <Route path="advisor" element={<AdminAdvisor />} />
 <Route path="catalog" element={<Catalog />} />

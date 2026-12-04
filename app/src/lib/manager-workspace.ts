@@ -5,7 +5,7 @@ import { operationalReport, reportingWindow, inReportingWindow, type ReportingPe
 
 export const managerNavigation = [
   { label: 'Workspace', items: [['', 'Manager Home', 'home'], ['activity', 'Field Activity', 'pin'], ['clients', 'Customers', 'shop']] },
-  { label: 'Sales & finance', items: [['orders', 'Orders & Invoices', 'cart'], ['collections', 'Collections', 'wallet']] },
+  { label: 'Sales & finance', items: [['awaiting', 'Awaiting invoice', 'cart'], ['orders', 'Orders & Invoices', 'cart'], ['collections', 'Collections', 'wallet']] },
   { label: 'Build', items: [['catalog', 'Product Catalog', 'box'], ['survey-lab', 'Survey Build Lab', 'file'], ['imports', 'Bulk Import', 'upload'], ['areas', 'Service Areas', 'pin']] },
   { label: 'Intelligence', items: [['reports', 'Reports', 'chart'], ['advisor', 'AI Advisor', 'spark']] },
   { label: 'Administration', items: [['settings', 'Settings', 'settings']] },
