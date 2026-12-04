@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach,describe,expect,it } from 'vitest'
 import { LocalDb } from './db'
+import { stageSurveyPhoto } from './attachments'
 import { bindWorkspaceOwner,markOrderTaken,openCaptureSession,newSurveyDraft,saveSurveyDraft,queueSurveyDraft,flushCapture,requestCaptureFinish,type CaptureRemote } from './capture-store'
 
 const databases:LocalDb[]=[]
@@ -126,5 +127,31 @@ describe('one order per visit',()=>{
     const next=await openCaptureSession(db,'owner','client','order')
     expect(next.id).not.toBe(first.id)
     expect((await db.capture_sessions.get(first.id))?.finish_requested).toBe(true)
+  })
+  it('sends the staged shelf photo before the response, once, and keeps the same path on retry',async()=>{
+    const {db,draft}=await prepared(), s=server()
+    const order:string[]=[]
+    const file=new File([new Uint8Array([1,2,3])],'shelf.jpg',{type:'image/jpeg'})
+    await stageSurveyPhoto(db,'owner',draft.id,file)
+    await queueSurveyDraft(db,{...draft,contract:2},{available:false,count:0})
+    let lose=true
+    const remote={...s.remote,uploadPhoto:async()=>{order.push('upload')},submit:async(id:string,payload:Record<string,unknown>)=>{order.push('submit');await s.remote.submit(id,payload);if(lose){lose=false;throw Error('reply lost')}return{id}}}
+    await expect(flushCapture(db,'owner',remote,false)).rejects.toThrow('reply lost')
+    expect((await db.capture_drafts.get(draft.id))?.final_request).toMatchObject({photo_path:'owner/'+draft.id})
+    await flushCapture(db,'owner',remote,false)
+    expect(order).toEqual(['upload','submit','upload','submit'])
+    expect(s.submitted.size).toBe(1)
+    expect(await db.attachments.get(draft.id)).toBeUndefined()
+  })
+  it('sends no photo path when no photo was added',async()=>{
+    const {db,draft}=await prepared(), s=server()
+    await queueSurveyDraft(db,{...draft,contract:2},{available:false,count:0})
+    await flushCapture(db,'owner',s.remote,false)
+    expect(s.submitted.get(draft.id)).not.toHaveProperty('photo_path')
+  })
+  it('refuses a photo that is not an image or is over 5 MB',async()=>{
+    const {db,draft}=await prepared()
+    await expect(stageSurveyPhoto(db,'owner',draft.id,new File(['x'],'a.txt',{type:'text/plain'}))).rejects.toThrow('JPEG')
+    await expect(stageSurveyPhoto(db,'owner',draft.id,new File([new Uint8Array(5242881)],'big.jpg',{type:'image/jpeg'}))).rejects.toThrow('5 MB')
   })
 })

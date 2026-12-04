@@ -19,6 +19,7 @@ import { ShelfCheck } from './ShelfCheck'
 
 /** The survey renderer is a large library, so it loads only when a Survey Build Lab survey is opened. */
 const SurveyFill = lazy(() => import('./SurveyFill'))
+import { SurveyPhoto } from './SurveyPhoto'
 
 export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Outlet; onSaved: () => void; hideHeading?:boolean }) {
   const {areas}=useServiceAreas()
@@ -199,6 +200,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
             <label>Competitor brand<select required value={draft.brand_id} onChange={e=>{setError('');change({brand_id:e.target.value,product_id:''})}}><option value="">Choose competitor</option>{reference.brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             {(reference.products??[]).some(p=>p.brand_id===draft.brand_id) && <label>Product (optional)<select value={draft.product_id??''} onChange={e=>change({product_id:e.target.value})}><option value="">Not listed</option>{(reference.products??[]).filter(p=>p.brand_id===draft.brand_id).map(p=><option key={p.id} value={p.id}>{p.product_line} · {p.flavour}</option>)}</select></label>}
           </fieldset>
+          <SurveyPhoto key={draft.id} draftId={draft.id} ownerId={ownerId} disabled={busy} onError={setError} />
           <Suspense fallback={<p role="status">Loading survey…</p>}>
             <SurveyFill key={draft.id} definition={version.definition} images={reference.images} initialData={surveyDataFromRaw(version.questions,draft.raw_answers)}
               onChange={data=>change({raw_answers:rawFromSurvey(data)})} onComplete={data=>void submitWith(()=>answersFromSurvey(version.questions,data))}

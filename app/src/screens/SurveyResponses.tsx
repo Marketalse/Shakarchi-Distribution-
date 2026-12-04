@@ -18,6 +18,7 @@ export function SurveyResponses({ templates }: { templates: Template[] }) {
   const [products, setProducts] = useState<Named[]>([])
   const [filters, setFilters] = useState<RunFilters>(NO_FILTERS)
   const [openId, setOpenId] = useState('')
+  const [photoUrl, setPhotoUrl] = useState('')
   const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
 
@@ -25,9 +26,12 @@ export function SurveyResponses({ templates }: { templates: Template[] }) {
     let active = true
     void (async () => {
       if (!supabase) { setError('Connect to load responses.'); return }
-      const r = await supabase.from('survey_runs').select('id,version_id,outlet_id,brand_id,product_id,answers,created_at,created_by,status').order('created_at', { ascending: false }).limit(500)
+      const cols = 'id,version_id,outlet_id,brand_id,product_id,answers,created_at,created_by,status'
+      let r: { data: unknown; error: { message: string } | null } = await supabase.from('survey_runs').select(cols + ',photo_path').order('created_at', { ascending: false }).limit(500)
+      // Until migration 022 is applied the photo column does not exist: show the responses without photos instead of failing.
+      if (r.error && /photo_path/.test(r.error.message)) r = await supabase.from('survey_runs').select(cols).order('created_at', { ascending: false }).limit(500)
       if (r.error) { if (active) setError(r.error.message); return }
-      const rows = r.data as RunRow[]
+      const rows = r.data as unknown as RunRow[]
       const versionIds = [...new Set(rows.map(x => x.version_id))], productIds = [...new Set(rows.map(x => x.product_id).filter(Boolean))] as string[]
       const [v, o, b, p] = await Promise.all([
         versionIds.length ? supabase.from('survey_versions').select('id,template_id,version_no,title,questions').in('id', versionIds) : Promise.resolve({ data: [], error: null }),
@@ -52,6 +56,14 @@ export function SurveyResponses({ templates }: { templates: Template[] }) {
   const shown = useMemo(() => filterRuns(runs, filters, id => version(id)?.template_id ?? null), [runs, filters, versions]) // eslint-disable-line react-hooks/exhaustive-deps
   const set = (patch: Partial<RunFilters>) => setFilters(f => ({ ...f, ...patch }))
   const open = runs.find(r => r.id === openId)
+  useEffect(() => {
+    setPhotoUrl('')
+    const path = open?.photo_path
+    if (!path || !supabase) return
+    let active = true
+    void supabase.storage.from('market-surveys').createSignedUrl(path, 300).then(x => { if (active && x.data) setPhotoUrl(x.data.signedUrl) })
+    return () => { active = false }
+  }, [open?.photo_path]) // eslint-disable-line react-hooks/exhaustive-deps
   const openVersion = open ? version(open.version_id) : undefined
   const usedOutlets = outlets.filter(o => runs.some(r => r.outlet_id === o.id))
   const usedBrands = brands.filter(b => runs.some(r => r.brand_id === b.id))
@@ -61,11 +73,11 @@ export function SurveyResponses({ templates }: { templates: Template[] }) {
   const exportCsv = () => {
     const rows = shown.map(r => {
       const v = version(r.version_id), a = answerRows(v?.questions ?? [], r.answers)
-      return { head: [when(r.created_at), name(outlets, r.outlet_id), name(brands, r.brand_id), name(products, r.product_id), v ? v.title + (v.version_no ? ' v' + v.version_no : '') : '—', r.status ?? 'submitted'], a }
+      return { head: [when(r.created_at), name(outlets, r.outlet_id), name(brands, r.brand_id), name(products, r.product_id), v ? v.title + (v.version_no ? ' v' + v.version_no : '') : '—', r.status ?? 'submitted', r.photo_path ? 'Yes' : 'No'], a }
     })
     const labels = [...new Set(rows.flatMap(x => x.a.map(y => y.label)))]
     downloadCsv('survey-responses-' + new Date().toISOString().slice(0, 10) + '.csv', [
-      ['Submitted (Baghdad)', 'Outlet', 'Competitor', 'Product', 'Survey', 'Status', ...labels],
+      ['Submitted (Baghdad)', 'Outlet', 'Competitor', 'Product', 'Survey', 'Status', 'Photo', ...labels],
       ...rows.map(x => [...x.head, ...labels.map(l => x.a.find(y => y.label === l)?.value ?? '')]),
     ])
   }
@@ -101,6 +113,7 @@ export function SurveyResponses({ templates }: { templates: Template[] }) {
         <div><dt>Submitted by</dt><dd>{open.created_by ? open.created_by.slice(0, 8) + '…' : 'not recorded (older response)'}</dd></div>
         <div><dt>Status</dt><dd>{open.status ?? 'submitted'}</dd></div>
       </dl>
+      {open.photo_path && <div className="survey-run-photo">{photoUrl ? <a href={photoUrl} target="_blank" rel="noreferrer"><img src={photoUrl} alt="Shelf photo" /></a> : <p className="admin-subtle">Loading photo…</p>}</div>}
       <h4>Answers as submitted</h4>
       <dl className="survey-run-answers">{answerRows(openVersion?.questions ?? [], open.answers).map(row => <div key={row.label}><dt>{row.label}{!row.known && ' (not in this version)'}</dt><dd>{row.value}</dd></div>)}</dl>
     </section>}
