@@ -1,6 +1,8 @@
 import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {DispatchNoteButton} from './DispatchNoteButton'
+import {CreateOrderInvoice,AwaitingInvoices} from './OrderInvoice'
+import {ORDER_SPLIT} from '../lib/config'
 import {clientDebt} from '../lib/invoice-display'
 import {catalogMode} from '../lib/catalog-display'
 import {ProductImage} from './ProductImage'
@@ -143,11 +145,11 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
           <MobileIcon name={action.icon} size={22}/><span>{action.label}</span>
         </button>)}
       </nav>
-      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p><InvoicePdfActions invoiceId={confirmation.id}/><DispatchNoteButton orderId={confirmation.id} retail={retail}/><Link to={'/orders?invoice='+confirmation.id}>View invoice</Link><button className="link" onClick={()=>setConfirmation(undefined)}>Dismiss</button></section>}
+      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p>{ORDER_SPLIT?<><DispatchNoteButton orderId={confirmation.id} retail={retail} submitted/><CreateOrderInvoice soloOrderId={confirmation.id}/></>:<><InvoicePdfActions invoiceId={confirmation.id}/><DispatchNoteButton orderId={confirmation.id} retail={retail}/><Link to={'/orders?invoice='+confirmation.id}>View invoice</Link></>}<button className="link" onClick={()=>setConfirmation(undefined)}>Dismiss</button></section>}
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
       {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone ? toEnglishDigits(retail.owner_phone) : 'Owner phone not recorded'}</p><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
       {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} /></>}
-      {tab === 'Summary' && <><VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
+      {tab === 'Summary' && <>{ORDER_SPLIT&&<AwaitingInvoices retail={retail} revision={revision}/>}<VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}
       {tab === 'Order' && visitError && <p className="error" role="alert">{visitError}</p>}
@@ -246,7 +248,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
       onSaved(result)
     }catch(e){handled.current.delete(id);setError('Order accepted, but local cleanup needs retry: '+message(e))}
   },[draftKey,pendingMeta,pendingKey,onSaved])
-  useEffect(()=>{if(!pendingAttempt)return;const id=pendingAttempt.id;const sub=liveQuery(()=>db.local_meta.get('command-result:'+id)).subscribe({next:row=>{if(!row)return;const ack=JSON.parse(row.value);if(ack.owner_id!==ownerId||!ack.result?.order_id)return;void confirmed(id,ack.result)},error:e=>setError(message(e))});return()=>sub.unsubscribe()},[pendingAttempt,ownerId,confirmed])
+  useEffect(()=>{if(!pendingAttempt)return;const id=pendingAttempt.id;const sub=liveQuery(()=>db.local_meta.get('command-result:'+id)).subscribe({next:row=>{if(!row)return;const ack=JSON.parse(row.value);if(ack.owner_id!==ownerId||!(ack.result?.order_id||ack.result?.solo_order_id))return;void confirmed(id,ack.result.solo_order_id?{order_id:ack.result.solo_order_id,invoice_no:ack.result.order_no}:ack.result)},error:e=>setError(message(e))});return()=>sub.unsubscribe()},[pendingAttempt,ownerId,confirmed])
 
 
   const brands = [...new Set(catalog.data?.map(brandOf))].sort()
@@ -292,6 +294,11 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
       await db.local_meta.put({key:pendingMeta,value:JSON.stringify(attempt.current)})
       try{localStorage.setItem(pendingKey, JSON.stringify(attempt.current))}catch{/* Durable IndexedDB copy remains. */}
       if (!savedVisit || savedItems.some(item => item.uom !== 'pack' || !item.items_per_half_pack)) throw Error('Legacy order retained for review. Do not reinterpret its saved quantities.');
+      if(ORDER_SPLIT){
+        const placed=await soloApi(supabase).submitOrder({id:attempt.current.id,request:{contract_version:2,currency:'USD',outlet_id:outletId,visit_id:savedVisit,items:savedItems.map(item=>({...item,price:String(item.price)})),next_visit:savedNextVisit||undefined}})
+        await confirmed(submittedId,{order_id:placed.solo_order_id,invoice_no:placed.order_no})
+        return
+      }
       const result = await soloApi(supabase).issueInvoice({
         id: attempt.current.id,
         request: {
@@ -343,6 +350,7 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
             {priorDebt&&<p className="muted">Credits are shown separately and do not reduce another invoice’s debt. Balance snapshot · {new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',dateStyle:'medium',timeStyle:'short'}).format(new Date(priorBalance.data!.at))} Baghdad time.</p>}
           </div>
         </section>
+        {!ORDER_SPLIT&&<>
         <label>Payment terms<select value={terms} onChange={e => setTerms(e.target.value)}>
           <option value="0">Cash — due today</option>
           {CREDIT_DAYS.map(days => <option key={days} value={days}>Credit — {days} days</option>)}
@@ -351,9 +359,10 @@ export function OrderForm({ outletId, visitId, onSaved,onSurvey,onVisitTaken,own
           step="0.01" required value={initialReceipt} onFocus={e => e.currentTarget.select()} onChange={e => setInitialReceipt(e.target.value)} /><button type="button" className="collection-max" onClick={() => setInitialReceipt(String(total))}>Max</button></div>{collectedIqd && <small className="muted" style={{display:'block',marginTop:6}}>IQD equivalent: {collectedIqd} IQD</small>}</label>
         <div className="card summary-line"><span>Remaining balance · {paymentSummary?.status ?? 'Check amount'}</span>
           <strong>{paymentSummary ? money(paymentSummary.remaining) : '—'}</strong></div>
+        </>}
         <label>Next visit<input type="date" value={nextVisit} onChange={e => setNextVisit(e.target.value)} /></label>
         <button className="primary" disabled={selected.length === 0 && !pendingAttempt}>
-          {busy ? 'Creating invoice…' : 'Submit and create invoice'}
+          {ORDER_SPLIT ? (busy ? 'Submitting order…' : 'Submit order') : (busy ? 'Creating invoice…' : 'Submit and create invoice')}
         </button>
       </> : <>
         <h2 className="order-title">New Order</h2>

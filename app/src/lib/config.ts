@@ -1,3 +1,6 @@
+/** Order first, invoice later. Off until migration 021 is live: set VITE_ORDER_SPLIT=true to turn it on. */
+export const ORDER_SPLIT = import.meta.env.VITE_ORDER_SPLIT === 'true'
+
 // Lists the owner will confirm in the blueprint. Change here, nowhere else.
 export const OUTLET_TYPES = ['Retail', 'Semi-Wholesale', 'Wholesale']
 

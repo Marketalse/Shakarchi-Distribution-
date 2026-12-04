@@ -364,7 +364,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
     </>}
     {tab === 'Brands' && <>
       <ul>{records('survey_brands').map(row => <li key={row.id}>{format(row.name)} · {row.is_own ? 'Our catalog' : 'Competitor'} · {row.active ? 'Active' : 'Inactive'}
-        <button type="button" role="switch" aria-checked={row.active} aria-label={(row.active ? 'Turn off ' : 'Turn on ') + format(row.name) + ' and its products'} className="admin-switch" disabled={busy} onClick={() => void toggleBrand(row)}><span /></button></li>)}</ul>
+        <button type="button" role="switch" aria-checked={Boolean(row.active)} aria-label={(row.active ? 'Turn off ' : 'Turn on ') + format(row.name) + ' and its products'} className="admin-switch" disabled={busy} onClick={() => void toggleBrand(row)}><span /></button></li>)}</ul>
       <form {...formProps} data-kind="brand">
         <label>Brand name<input name="name" required /></label>
         <label>Classification<select name="is_own"><option value="true">Our catalog</option><option value="false">Competitor</option></select></label>

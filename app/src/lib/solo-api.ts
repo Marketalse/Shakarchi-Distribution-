@@ -19,6 +19,7 @@ export type IssueRequest = {
   initial_amount: Usd
   method: 'cash' | 'transfer'
 }
+export type SubmitOrderRequest = Omit<IssueRequest,'terms_days'|'initial_amount'|'method'>
 export type CollectionRequest = {
   currency: 'USD'
   settlement_currency?: 'USD' | 'IQD'
@@ -59,6 +60,10 @@ export function soloApi(client: SupabaseClient) {
     finishVisit: (command: Operation<{ visit_id: string; outcome?: string }>) => call<{ visit_id: string }>('finish_solo_visit', command),
     issueInvoice: (command: Operation<IssueRequest>) =>
       call<{ order_id: string; invoice_no: number }>('issue_solo_invoice_v2', command),
+    submitOrder: (command: Operation<SubmitOrderRequest>) =>
+      call<{ solo_order_id: string; order_no: number; total: number }>('submit_solo_order', command),
+    invoiceOrder: (command: Operation<{ solo_order_id: string; terms_days: number }>) =>
+      call<{ order_id: string; invoice_no: number; solo_order_id: string }>('invoice_solo_order', command),
     postCollection: (command: Operation<CollectionRequest>) =>
       call<{ order_id: string; entry_id: string | null }>('post_solo_collection', command),
     rescheduleReminder: (command: Operation<{ order_id: string; scheduled_at: string }>) =>
