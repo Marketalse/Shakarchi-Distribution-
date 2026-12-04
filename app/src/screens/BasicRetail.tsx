@@ -45,8 +45,10 @@ const skuOf = (item: CatalogItem) => item.flavour || item.product_line
 const message = (error: unknown) =>
   error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error)
 /** The database allows one order per visit; this is how it words a second one. */
-const visitHasOrder = (text: string) => /orders_visit_id_key/.test(text)
-const visitTakenText = 'This visit already has an order, so this one cannot be sent. Discard it to start a new order on a new visit; your items are kept.'
+const visitHasOrder = (text: string) => /orders_visit_id_key|already has an invoice/.test(text)
+const visitTakenText = ORDER_SPLIT
+ ? 'This visit already has an invoice, so this order cannot be sent. Tap Discard below (your items are kept), then Finish this visit, then submit the order again.'
+ : 'This visit already has an order, so this one cannot be sent. Discard it to start a new order on a new visit; your items are kept.'
 
 async function rows<T>(table: string, columns: string, outletId?: string, key = 'id'): Promise<T[]> {
   if (!supabase) throw new Error('Connect Supabase to load this page.')
@@ -128,7 +130,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
     String(outletId) + ':' + version + ':' + revision,
     String(outletId),
   )
-  const orderConfirmed=useCallback((invoice:{order_id:string;invoice_no:number})=>{setConfirmation({id:invoice.order_id,number:invoice.invoice_no});setRevision(n=>n+1);setTab('Summary');setSurveyPrompt(true)},[])
+  const orderConfirmed=useCallback((invoice:{order_id:string;invoice_no:number})=>{setConfirmation({id:invoice.order_id,number:invoice.invoice_no});setRevision(n=>n+1);setTab('Summary');setSurveyPrompt(!ORDER_SPLIT)},[])
   if (!outletId || !retail) return <main><Link to="/">Retail list</Link><p>Retail details are unavailable.</p></main>
 
   return (
@@ -145,7 +147,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
           <MobileIcon name={action.icon} size={22}/><span>{action.label}</span>
         </button>)}
       </nav>
-      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p>{ORDER_SPLIT?<CreateOrderInvoice soloOrderId={confirmation.id}/>:<InvoicePdfActions invoiceId={confirmation.id}/>}</section>}
+      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p>{ORDER_SPLIT?<CreateOrderInvoice soloOrderId={confirmation.id} onCreated={()=>setRevision(n=>n+1)}/>:<InvoicePdfActions invoiceId={confirmation.id}/>}</section>}
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
       {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone ? toEnglishDigits(retail.owner_phone) : 'Owner phone not recorded'}</p><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
       {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} /></>}
@@ -321,8 +323,8 @@ export function OrderForm({ retail,outletId, visitId, onSaved,onSurvey,onVisitTa
   if (pendingAttempt) {
     let frozen: {items: {sku_id:string;quantity:number;price:number;uom?:string;items_per_half_pack?:number;packs_per_box?:number}[]; terms:string; collected:string}|undefined
     try { const [items,savedTerms,,collected]=JSON.parse(pendingAttempt.key);if(Array.isArray(items))frozen={items,terms:savedTerms,collected} } catch { /* Retain unreadable request for review. */ }
-    return <form className="form" onSubmit={e=>void submit(e)}><section className="card"><h2>Order saved on this device</h2><p>Waiting for server confirmation. Upload resumes automatically when connected; an invoice is issued only after acceptance.</p>
-      {frozen ? <><p>Terms: {Number(frozen.terms)===0 ? 'Cash — due today' : `Credit — ${frozen.terms} days`}</p><p>Collected: {money(frozen.collected)}</p><ul>{frozen.items.map((item,index)=><li key={index}>{catalog.data?.find(p=>p.id===item.sku_id)?.flavour || 'Saved item'} · {item.uom==='pack' && item.packs_per_box ? packBreakdown(item.quantity,item.packs_per_box) : 'Original quantity retained for review'}</li>)}</ul></> : <p>The saved request needs review; it has not been deleted.</p>}
+    return <form className="form" onSubmit={e=>void submit(e)}><section className="card order-pending"><h2>Order saved on this device</h2><p>{ORDER_SPLIT?'Waiting for server confirmation. The order uploads automatically when connected. No invoice is created until you choose Create invoice.':'Waiting for server confirmation. Upload resumes automatically when connected; an invoice is issued only after acceptance.'}</p>
+      {frozen ? <>{!ORDER_SPLIT&&<><p>Terms: {Number(frozen.terms)===0 ? 'Cash — due today' : `Credit — ${frozen.terms} days`}</p><p>Collected: {money(frozen.collected)}</p></>}<ul>{frozen.items.map((item,index)=><li key={index}>{catalog.data?.find(p=>p.id===item.sku_id)?.flavour || 'Saved item'} · {item.uom==='pack' && item.packs_per_box ? packBreakdown(item.quantity,item.packs_per_box) : 'Original quantity retained for review'}</li>)}</ul></> : <p>The saved request needs review; it has not been deleted.</p>}
       <button className="primary" disabled={busy || !frozen}>{busy?'Retrying…':'Retry upload'}</button>
       {error && <p className="error" role="alert">{error}</p>}
       {visitTaken && <button type="button" onClick={() => void discardRefused()}>Discard and start a new order</button>}
