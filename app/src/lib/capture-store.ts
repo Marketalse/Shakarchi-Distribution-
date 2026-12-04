@@ -20,6 +20,8 @@ export type CaptureRemote = {
   openVisit(id: string, outlet: string, source?: 'order'|'survey'): Promise<string>
   submit(id: string, request: Record<string,unknown>): Promise<unknown>
   finish(id: string, visit: string): Promise<unknown>
+  /** Sends the staged shelf photo of a response (if any) before the response itself. */
+  uploadPhoto?(id: string, owner: string): Promise<void>
 }
 export const rejectedCode = (code?: string) => Boolean(code && /^(P000[12]|22|23|42501)/.test(code))
 
@@ -121,10 +123,13 @@ export async function flushCapture(db: LocalDb, ownerId: string, remote: Capture
       if (draft.owner_id!==ownerId || draft.status!=='queued') continue
       const base={version_id:draft.version_id,outlet_id:draft.outlet_id,visit_id:session.server_visit_id,brand_id:draft.brand_id,answers:draft.answers}
       /** Survey Build Lab surveys (contract 2) also carry the optional competitor product and use submit_solo_survey_v2. */
-      const request=draft.final_request ?? (draft.contract===2 ? {...base,product_id:draft.product_id||null,contract:2} : base)
+      const photo=draft.contract===2 ? await db.attachments.get(draft.id) : undefined
+      const request:Record<string,unknown>=draft.final_request ?? (draft.contract===2 ? {...base,product_id:draft.product_id||null,contract:2,...(photo ? {photo_path:photo.path} : {})} : base)
       if (!draft.final_request) await db.capture_drafts.update(draft.id,{final_request:request})
       try {
+        if (request.photo_path) await remote.uploadPhoto?.(draft.id,ownerId)
         await remote.submit(draft.id,request)
+        if (request.photo_path) await db.attachments.delete(draft.id)
         await db.capture_drafts.update(draft.id,{status:'synced',last_error:undefined,updated_at:new Date().toISOString()})
       } catch(failure) {
         await db.capture_drafts.update(draft.id,{status:rejectedCode((failure as {code?:string}).code)?'rejected':'queued',last_error:failure instanceof Error?failure.message:String(failure)})

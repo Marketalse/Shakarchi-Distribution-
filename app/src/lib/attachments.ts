@@ -12,6 +12,12 @@ export async function stagePhoto(db:LocalDb,owner:string,id:string,request:unkno
   if(photo){const old=await db.attachments.get(id);if(old&&old.digest!==photo.digest)throw Error('Saved photo cannot be replaced.');await db.attachments.put(photo)}
  })
 }
+/** Optional shelf photo for a survey response. Kept on this device (attachments table, id = response id) and sent before the response. */
+export async function stageSurveyPhoto(db:LocalDb,owner:string,id:string,file:File){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5242880)throw Error('Choose a JPEG, PNG or WebP photo up to 5 MB.')
+ await db.attachments.put({id,owner_id:owner,path:owner+'/'+id,blob:file,digest:await digest(file)})
+}
+export const removeSurveyPhoto=(db:LocalDb,id:string)=>db.attachments.delete(id)
 export async function uploadPhoto(db:LocalDb,client:SupabaseClient,owner:string,id:string){
  const photo=await db.attachments.get(id);if(!photo)return
  if(photo.owner_id!==owner)throw Error('Photo belongs to another workspace.')

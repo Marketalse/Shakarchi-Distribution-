@@ -40,3 +40,4 @@
 .survey-picture-upload input { display:none; }
 .survey-picture-option > button { min-height:36px; padding:0 12px; border-radius:10px; border:1px solid #e1e5eb; background:#fff; cursor:pointer; }
 @media (max-width:640px) { .survey-picture-option { grid-template-columns:72px 1fr; } }
+.survey-run-photo img { display:block; max-width:100%; max-height:360px; border-radius:12px; border:1px solid #e1e5eb; }

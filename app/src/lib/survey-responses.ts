@@ -1,6 +1,6 @@
 /** Helpers for the Survey Build Lab Responses tab: filtering and showing answers exactly as submitted. */
 export type FlatQuestion = { id: string; label: string; type: string; required?: boolean; options?: string[]; max?: number }
-export type RunRow = { id: string; version_id: string; outlet_id: string; brand_id: string | null; product_id: string | null; answers: Record<string, unknown>; created_at: string; created_by: string | null; status: string | null }
+export type RunRow = { id: string; version_id: string; outlet_id: string; brand_id: string | null; product_id: string | null; answers: Record<string, unknown>; created_at: string; created_by: string | null; status: string | null; photo_path?: string | null }
 export type RunFilters = { templateId: string; outletId: string; brandId: string; from: string; to: string }
 export const NO_FILTERS: RunFilters = { templateId: '', outletId: '', brandId: '', from: '', to: '' }
 
