@@ -38,5 +38,5 @@ export function CartDispatchNoteButton({retail,items}:{retail:Outlet;items:CartI
    if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);setMsg('Dispatch note copied.')}
   }catch(e){if((e as Error).name!=='AbortError')setMsg('Could not share the dispatch note: '+((e as Error).message||String(e)))}
  }
- return <><button type="button" onClick={()=>void share()}>Send dispatch note to warehouse</button>{msg&&<p className="muted" role="status">{msg}</p>}</>
+ return <div className="dispatch-note-row"><button type="button" className="dispatch-note-button" onClick={()=>void share()}>Send dispatch note to warehouse</button>{msg&&<p className="muted" role="status">{msg}</p>}</div>
 }

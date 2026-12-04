@@ -28,13 +28,13 @@ export function CreateOrderInvoice({soloOrderId,total,onCreated}:{soloOrderId:st
    setError(name==='QueuedLocally'?'Saved on this device. The invoice is created when you are online.':(e as Error).message||String(e))
   }finally{setBusy(false)}
  }
- if(made)return <section className="card"><p role="status">✓ Invoice #{made.invoice_no} created.</p><InvoicePdfActions invoiceId={made.order_id}/><Link to={'/orders?invoice='+made.order_id}>Record payment</Link></section>
- return <section className="card"><h3>Create invoice</h3>{total!==undefined&&<p>Order total · {formatUsd(total)}</p>}
+ if(made)return <section className="card order-invoice"><p role="status" className="order-invoice-done">✓ Invoice #{made.invoice_no} created.</p><InvoicePdfActions invoiceId={made.order_id}/><Link className="button order-invoice-next" to={'/orders?invoice='+made.order_id}>Record payment</Link></section>
+ return <section className="card order-invoice"><h3>Create invoice</h3>{total!==undefined&&<p className="order-invoice-total">Order total <strong>{formatUsd(total)}</strong></p>}
   <label>Payment terms<select value={terms} onChange={e=>setTerms(e.target.value)}>
    <option value="0">Cash — due today</option>
    {CREDIT_DAYS.map(days=><option key={days} value={days}>Credit — {days} days</option>)}
   </select></label>
-  <p className="muted">The due date counts from today. No cash is recorded here.</p>
+  <p className="muted order-invoice-note">The due date counts from today. No cash is recorded here.</p>
   <button type="button" className="primary" disabled={busy} onClick={()=>void create()}>{busy?'Creating invoice…':'Create invoice'}</button>
   {error&&<p className={/Saved on this device/.test(error)?'muted':'error'} role="alert">{error}</p>}
  </section>
@@ -52,10 +52,10 @@ export function AwaitingInvoices({retail,revision=0}:{retail:Outlet;revision?:nu
  },[retail.id])
  useEffect(()=>{void load()},[load,revision])
  if(!rows.length&&!error)return null
- return <section className="card"><h3>Awaiting invoice</h3>
+ return <section className="card awaiting-invoices"><h3>Awaiting invoice</h3>
   {error&&<p className="error" role="alert">{error}</p>}
-  <ul>{rows.map(row=><li key={row.id}><strong>Order #{row.order_no}</strong> · {formatUsd(row.total)}
-   <div><button type="button" onClick={()=>setOpen(open===row.id?'':row.id)}>{open===row.id?'Close':'Create invoice'}</button><DispatchNoteButton orderId={row.id} retail={retail} submitted/></div>
+  <ul>{rows.map(row=><li key={row.id}><div className="awaiting-head"><strong>Order #{row.order_no}</strong><span>{formatUsd(row.total)}</span></div>
+   <div className="awaiting-actions"><button type="button" className="primary" onClick={()=>setOpen(open===row.id?'':row.id)}>{open===row.id?'Close':'Create invoice'}</button><DispatchNoteButton orderId={row.id} retail={retail} submitted/></div>
    {open===row.id&&<CreateOrderInvoice soloOrderId={row.id} total={row.total}/>}
   </li>)}</ul></section>
 }
