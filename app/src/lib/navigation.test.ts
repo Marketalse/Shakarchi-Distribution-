@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { googleMapsNavigation, wazeNavigation } from './navigation'
+import { googleMapsNavigation, locationShareText } from './navigation'
 import { getPosition } from './geo'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -15,19 +15,15 @@ describe('capture once and navigate with the stored destination', () => {
     expect(url.searchParams.get('origin')).toBeNull()
     expect(gps).not.toHaveBeenCalled()
   })
-  it('offers both providers with the same saved destination and no new GPS request', () => {
-    const gps = vi.fn()
-    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: gps } })
-    const google = new URL(googleMapsNavigation(33.25,44.25)!)
-    const waze = new URL(wazeNavigation(33.25,44.25)!)
-    expect(waze.origin).toBe('https://waze.com')
-    expect(waze.searchParams.get('ll')).toBe(google.searchParams.get('destination'))
-    expect(waze.searchParams.get('navigate')).toBe('yes')
-    expect([...waze.searchParams.keys()]).toEqual(['ll','navigate'])
-    expect(wazeNavigation(33.25,44.25)).toBe(waze.href)
-    for (const [lat,lng] of [[91,44],[33,181],[NaN,44],[33,Infinity]]) expect(wazeNavigation(lat,lng)).toBeNull()
-    expect(wazeNavigation(0,0)).not.toBeNull()
-    expect(gps).not.toHaveBeenCalled()
+  it('shares name, address, a Google Maps link and the plain coordinates; nothing for invalid points', () => {
+    const text = locationShareText(' Al Noor ', 'Main road', 33.25, 44.25)!
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('Al Noor')
+    expect(lines[1]).toBe('Main road')
+    expect(new URL(lines[2]).searchParams.get('query')).toBe('33.25,44.25')
+    expect(lines[3]).toBe('33.25, 44.25')
+    expect(locationShareText('A', undefined, 0, 0)!.split('\n')).toHaveLength(3)
+    for (const [lat,lng] of [[91,44],[33,181],[NaN,44],[33,Infinity]]) expect(locationShareText('A','',lat,lng)).toBeNull()
   })
   it('rejects invalid destinations but permits a real zero coordinate', () => {
     expect(googleMapsNavigation(91,44)).toBeNull()

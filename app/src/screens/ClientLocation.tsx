@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Outlet } from '../lib/types'
-import { googleMapsNavigation, wazeNavigation } from '../lib/navigation'
+import { googleMapsNavigation, locationShareText } from '../lib/navigation'
 import { getPosition, type Position } from '../lib/geo'
 import { operation, soloApi, type Operation } from '../lib/solo-api'
 import { supabase } from '../lib/supabase'
@@ -8,7 +8,7 @@ import { db } from '../lib/db'
 
 export function ClientLocation({ retail, allowCorrection = false, onUpdated }: { retail: Outlet; allowCorrection?: boolean; onUpdated?: () => void }) {
   const url = googleMapsNavigation(retail.lat, retail.lng)
-  const wazeUrl = wazeNavigation(retail.lat, retail.lng)
+  const shareText = locationShareText(retail.retail_name, retail.address, retail.lat, retail.lng)
   const [editing, setEditing] = useState(false), [capturing, setCapturing] = useState(false), [saving, setSaving] = useState(false)
   const [position, setPosition] = useState<Position>(), [confirmed, setConfirmed] = useState(false), [reason, setReason] = useState('')
   const [error, setError] = useState(''), [notice, setNotice] = useState('')
@@ -19,6 +19,13 @@ export function ClientLocation({ retail, allowCorrection = false, onUpdated }: {
     try { setPosition(await getPosition()) }
     catch (failure) { setError((failure as Error).message) }
     finally { setCapturing(false) }
+  }
+  async function share(text: string) {
+    setError(''); setNotice('')
+    try {
+      if (navigator.share) await navigator.share({ text })
+      else { await navigator.clipboard.writeText(text); setNotice('Location copied.') }
+    } catch (failure) { if ((failure as Error).name !== 'AbortError') setError('Could not share the location: ' + (failure as Error).message) }
   }
   async function correct() {
     if (!supabase || saving || (!pending.current && (!position || !confirmed || !reason.trim()))) return
@@ -44,13 +51,10 @@ export function ClientLocation({ retail, allowCorrection = false, onUpdated }: {
   }
   return <section className="card" aria-label="Saved store location">
     <h2>Store location</h2>
-    {url && wazeUrl ? <details className="navigation-picker">
-      <summary className="button primary">Navigate</summary>
-      <div className="navigation-options" role="group" aria-label="Choose navigation app">
-        <a className="button" href={url} target="_blank" rel="noopener noreferrer">Google Maps</a>
-        <a className="button" href={wazeUrl} target="_blank" rel="noopener noreferrer">Waze</a>
-      </div>
-    </details> : <p>Add a store location to navigate.</p>}
+    {url && shareText ? <div className="navigation-options" role="group" aria-label="Store location actions">
+      <a className="button primary" href={url} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+      <button type="button" onClick={() => void share(shareText)}>Share location</button>
+    </div> : <p>Add a store location to navigate.</p>}
     {allowCorrection && !editing && <button type="button" onClick={() => { setEditing(true); setError('') }}>Correct store location</button>}
     {editing && <div className="form">
       <p>Stand at the store to correct its location.</p>
