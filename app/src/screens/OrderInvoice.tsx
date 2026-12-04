@@ -10,7 +10,7 @@ import {DispatchNoteButton} from './DispatchNoteButton'
 import type {Outlet} from '../lib/types'
 
 /** Stage 3. Cash due today is first and preselected. No cash is recorded here: payments use the existing Record payment step. */
-export function CreateOrderInvoice({soloOrderId,total,onCreated}:{soloOrderId:string;total?:string|number;onCreated?:()=>void}){
+export function CreateOrderInvoice({soloOrderId,total,onCreated,payPath='/orders?invoice='}:{soloOrderId:string;total?:string|number;onCreated?:()=>void;payPath?:string}){
  const [terms,setTerms]=useState('0'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[made,setMade]=useState<{order_id:string;invoice_no:number}>()
  async function create(){
   if(!supabase||busy)return
@@ -28,7 +28,7 @@ export function CreateOrderInvoice({soloOrderId,total,onCreated}:{soloOrderId:st
    setError(name==='QueuedLocally'?'Saved on this device. The invoice is created when you are online.':(e as Error).message||String(e))
   }finally{setBusy(false)}
  }
- if(made)return <section className="card order-invoice"><p role="status" className="order-invoice-done">✓ Invoice #{made.invoice_no} created.</p><InvoicePdfActions invoiceId={made.order_id}/><Link className="button order-invoice-next" to={'/orders?invoice='+made.order_id}>Record payment</Link></section>
+ if(made)return <section className="card order-invoice"><p role="status" className="order-invoice-done">✓ Invoice #{made.invoice_no} created.</p><InvoicePdfActions invoiceId={made.order_id}/><Link className="button order-invoice-next" to={payPath+made.order_id}>Record payment</Link></section>
  return <section className="card order-invoice"><h3>Create invoice</h3>{total!==undefined&&<p className="order-invoice-total">Order total <strong>{formatUsd(total)}</strong></p>}
   <label>Payment terms<select value={terms} onChange={e=>setTerms(e.target.value)}>
    <option value="0">Cash — due today</option>

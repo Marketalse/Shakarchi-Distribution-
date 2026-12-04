@@ -101,12 +101,14 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
   const [visitError, setVisitError] = useState('')
   const [visitBusy, setVisitBusy] = useState(false)
   const [visitRefresh, setVisitRefresh] = useState(0)
+  const [staleSince, setStaleSince] = useState('')
+  const [staleOk, setStaleOk] = useState('')
   useEffect(() => {
     if (!outletId || ['Summary','Profile','Survey forms','Payments'].includes(tab) || !supabase) return
     let active = true
     setVisitBusy(true)
     void openCaptureSession(db,ownerId,outletId,tab === 'Order' ? 'order' : 'survey').then(
-      session => { if (active) { setVisitId(session.id); setVisitError(''); setVisitBusy(false) } },
+      session => { if (active) { setVisitId(session.id); setStaleSince(new Date(session.opened_at).toDateString()===new Date().toDateString()?'':session.opened_at); setVisitError(''); setVisitBusy(false) } },
       error => { if (active) { setVisitError(message(error)); setVisitBusy(false) } },
     )
     return () => { active = false }
@@ -155,7 +157,8 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}
       {tab === 'Order' && visitError && <p className="error" role="alert">{visitError}</p>}
-      {tab === 'Order' && visitId && !visitBusy && !visitError && <OrderForm key={outletId} retail={retail} reviewBack={reviewBack} onReviewingChange={setOrderReviewing} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onVisitTaken={()=>setVisitRefresh(n=>n+1)} onSurvey={()=>setTab('Survey forms')} />}
+      {tab === 'Order' && visitId && !visitBusy && !visitError && staleSince && staleOk!==visitId && <section className="card visit-stale" role="alert"><h2>Unfinished visit</h2><p>You have an unfinished visit with {retail.retail_name} from {new Date(staleSince).toLocaleDateString()}. Continue it, or finish it and start a new one.</p><button className="primary" onClick={()=>setStaleOk(visitId)}>Continue this visit</button><button onClick={()=>void finishVisit()}>Finish it and start new</button></section>}
+      {tab === 'Order' && visitId && !visitBusy && !visitError && !(staleSince && staleOk!==visitId) && <OrderForm key={outletId} retail={retail} reviewBack={reviewBack} onReviewingChange={setOrderReviewing} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onVisitTaken={()=>setVisitRefresh(n=>n+1)} onSurvey={()=>setTab('Survey forms')} />}
             {tab === 'Order' && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
     </main>
   )
