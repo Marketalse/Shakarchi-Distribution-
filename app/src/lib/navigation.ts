@@ -7,8 +7,9 @@ export function googleMapsNavigation(lat: number, lng: number): string | null {
   return 'https://www.google.com/maps/dir/?' + query.toString()
 }
 
-/** HTTPS opens the provider app when available, otherwise its website. */
-export function wazeNavigation(lat: number, lng: number): string | null {
+/** Text for sharing a store: name, address, a Google Maps link and the plain coordinates. Null without a valid location. */
+export function locationShareText(name: string, address: string | undefined, lat: number, lng: number): string | null {
   if (!validDestination(lat,lng)) return null
-  return 'https://waze.com/ul?' + new URLSearchParams({ll: `${lat},${lng}`, navigate: 'yes'}).toString()
+  const link = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: `${lat},${lng}` }).toString()
+  return [name.trim(), address?.trim(), link, `${lat}, ${lng}`].filter(Boolean).join('\n')
 }

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {LocalDb} from './db'
 import {bindWorkspaceOwner,openCaptureSession,newSurveyDraft,saveSurveyDraft} from './capture-store'
-import {visitPayments,visitSales,lastCompletedVisit,visitRows,localVisitWork,type VisitInvoice} from './visit-workspace'
+import {visitPayments,visitTotals,lastCompletedVisit,visitRows,localVisitWork,type VisitInvoice} from './visit-workspace'
 const at=new Date('2026-11-24T10:00:00Z')
 const invoice=(id:string,due_date:string|null,outstanding='10.10',outlet_id='client'):VisitInvoice=>({id,invoice_no:1,outlet_id,due_date,outstanding,total:'10.10',created_at:'2026-11-23T12:00:00Z'})
 const dbs:LocalDb[]=[]
@@ -19,11 +19,32 @@ describe('read-only visit preparation',()=>{
  it('finds local unfinished work without changing session or frozen draft state',async()=>{const db=await setup();const session=await openCaptureSession(db,'owner','client');const draft={...newSurveyDraft(session),version_id:'version',brand_id:'brand',raw_answers:{answer:'saved'}};await saveSurveyDraft(db,draft);await db.local_meta.put({key:'order-draft:owner:client',value:JSON.stringify({lines:{sku:0.5}})});const before=await db.capture_drafts.toArray();const result=await localVisitWork(db,'owner','client');expect(result.hasOrder).toBe(true);expect(result.session?.id).toBe(session.id);expect(result.drafts).toHaveLength(1);expect(result.forms).toBeUndefined();expect(await db.capture_drafts.toArray()).toEqual(before);expect(await db.capture_sessions.count()).toBe(1);expect(await db.commands.count()).toBe(0)})
 })
 
-describe('customer sales summary',()=>{
- it('totals only this customer and derives collected from total minus outstanding',()=>{
-  const rows=[{...invoice('a',null,'30.00'),total:'100.00'},{...invoice('b',null,'0.00'),total:'50.25'},{...invoice('c',null,'9.00','other'),total:'9.00'}]
-  expect(visitSales(rows,'client')).toEqual({invoices:2,sales:'150.25',collected:'120.25'})
-  expect(visitSales([],'client')).toEqual({invoices:0,sales:'0.00',collected:'0.00'})
+describe('customer sales and payments (approved metric contract)',()=>{
+ const sale=(id:string,total:string,created_at:string,outlet_id='client'):VisitInvoice=>({...invoice(id,null,total,outlet_id),total,created_at})
+ const pay=(id:string,order_id:string|null,amount:string,collected_at:string)=>({id,order_id,outlet_id:'client',amount,collected_at})
+ const rows=[sale('a','100.00','2026-11-20T09:00:00Z'),sale('b','50.25','2026-11-24T09:00:00Z'),sale('c','9.00','2026-11-24T09:00:00Z','other')]
+ it('sales is this customer\'s issued invoices; payments is the net allocated ledger, so a refund lowers payments and never sales',()=>{
+  const ledger=[pay('1','a','60.00','2026-11-21T09:00:00Z'),pay('2','a','-10.00','2026-11-24T08:00:00Z'),pay('3','b','50.25','2026-11-24T09:30:00Z'),pay('4','c','9.00','2026-11-24T09:30:00Z')]
+  expect(visitTotals(rows,ledger,'client','all',at)).toEqual({invoices:2,sales:'150.25',payments:'100.25'})
  })
- it('rejects duplicate invoice identities rather than doubling a total',()=>{expect(()=>visitSales([invoice('same',null),invoice('same',null)],'client')).toThrow('Duplicate invoice')})
+ it('an overpaid invoice shows the full cash received, not the invoice total',()=>{
+  expect(visitTotals([sale('a','80.00','2026-11-24T09:00:00Z')],[pay('1','a','100.00','2026-11-24T09:00:00Z')],'client','all',at).payments).toBe('100.00')
+ })
+ it('excludes cash that is not allocated to one of this customer\'s invoices',()=>{
+  const ledger=[pay('1',null,'25.00','2026-11-24T09:00:00Z'),pay('2','zzz','5.00','2026-11-24T09:00:00Z'),pay('3','a','1.00','2026-11-24T09:00:00Z')]
+  expect(visitTotals(rows,ledger,'client','all',at).payments).toBe('1.00')
+ })
+ it('cohorts sales by invoice time and payments by payment time at the Baghdad day boundary',()=>{
+  const dayAt=new Date('2026-11-24T10:00:00Z')
+  const edge=[sale('early','10.00','2026-11-23T20:59:59Z'),sale('late','20.00','2026-11-23T21:00:00Z')]
+  expect(visitTotals(edge,[pay('1','early','10.00','2026-11-23T21:00:00Z'),pay('2','late','5.00','2026-11-23T20:59:59Z')],'client','today',dayAt)).toEqual({invoices:1,sales:'20.00',payments:'10.00'})
+ })
+ it('reports unavailable payments as null, not zero, and an empty customer as exact zero',()=>{
+  expect(visitTotals(rows,undefined,'client','all',at).payments).toBeNull()
+  expect(visitTotals(rows,[],'nobody','all',at)).toEqual({invoices:0,sales:'0.00',payments:'0.00'})
+ })
+ it('rejects duplicate invoice or payment identities rather than doubling a total',()=>{
+  expect(()=>visitTotals([invoice('same',null),invoice('same',null)],[],'client','all',at)).toThrow('Duplicate invoice')
+  expect(()=>visitTotals(rows,[pay('x','a','1.00','2026-11-24T09:00:00Z'),pay('x','a','1.00','2026-11-24T09:00:00Z')],'client','all',at)).toThrow('Duplicate payment')
+ })
 })

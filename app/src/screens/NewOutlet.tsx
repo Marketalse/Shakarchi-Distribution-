@@ -42,7 +42,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     const match = await findExistingClient(
       db,
       supabase,
-      { retail_name: f.retail_name, owner_phone: f.owner_phone || undefined, lat: pos.lat, lng: pos.lng },
+      { retail_name: f.retail_name, owner_phone: f.owner_phone || undefined, staff_phone: f.staff_phone || undefined, lat: pos.lat, lng: pos.lng },
       DUPLICATE_RADIUS_M,
     )
     if (match) return setExisting({ id: match.id, name: match.retail_name })
