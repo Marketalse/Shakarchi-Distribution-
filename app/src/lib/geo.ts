@@ -1,4 +1,4 @@
-import { toEnglishDigits } from './digits'
+import { phoneKey } from './phone'
 import type { Outlet } from './types'
 
 /** Distance in metres between two GPS points. */
@@ -28,16 +28,18 @@ const normName = (s: string) => s.toLowerCase().replace(/[ً-ٟ]/g, '').replace(
  */
 export function likelyDuplicates(
   outlets: Outlet[],
-  candidate: { retail_name: string; owner_phone?: string; lat: number; lng: number },
+  candidate: { retail_name: string; owner_phone?: string; staff_phone?: string; lat: number; lng: number },
   radiusM: number,
 ): Nearby[] {
   const name = normName(candidate.retail_name)
+  // Owner and staff phones are both references; a number matches either one on an existing client.
+  const phones = new Set([candidate.owner_phone, candidate.staff_phone].map(phoneKey).filter(Boolean))
   return outlets
     .map((o) => ({ o, distance_m: distanceM(candidate.lat, candidate.lng, o.lat, o.lng) }))
     .filter(({ o, distance_m }) => {
       const other = normName(o.retail_name)
       const similar = other === name || (other.length >= 4 && name.length >= 4 && (other.includes(name) || name.includes(other)))
-      const samePhone = Boolean(candidate.owner_phone) && toEnglishDigits(o.owner_phone ?? '') === toEnglishDigits(candidate.owner_phone ?? '')
+      const samePhone = [o.owner_phone, o.staff_phone].some((p) => phones.has(phoneKey(p)))
       return (similar && distance_m <= radiusM) || samePhone
     })
     .map(({ o, distance_m }) => ({ id: o.id, retail_name: o.retail_name, distance_m }))

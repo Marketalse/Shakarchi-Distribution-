@@ -9,6 +9,12 @@ export function cleanPhone(value: string): string {
   return toEnglishDigits(value).replace(/\D/g, '').slice(0, PHONE_LENGTH)
 }
 
+/** One key per phone however it was typed: Arabic digits, spaces, a +964 or 00964 prefix and a leading 0 all compare equal. Too short to trust gives ''. */
+export function phoneKey(value?: string): string {
+  const key = toEnglishDigits(value ?? '').replace(/\D/g, '').replace(/^(00)?964/, '').replace(/^0+/, '')
+  return key.length >= 9 ? key : ''
+}
+
 /** A readable problem with a phone number, or undefined when it is empty or valid. */
 export function phoneProblem(value: string): string | undefined {
   if (!value) return undefined
