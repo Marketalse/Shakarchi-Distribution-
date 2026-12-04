@@ -1,0 +1,36 @@
+/* Order flow screens (phone). Rule: when an amendment adds or changes a screen, its buttons get clear spacing and
+   one obvious primary action here, so nothing runs together. Scope everything under .mobile-shell. */
+
+/* Confirmation card after an order is saved: buttons sit on their own rows, equal width. */
+.mobile-shell .order-confirmation { display:grid; gap:12px; }
+.mobile-shell .order-confirmation>p { margin:0; }
+.mobile-shell .order-confirmation .invoice-pdf-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0; }
+.mobile-shell .order-confirmation .invoice-pdf-actions button { min-width:0; width:100%; min-height:48px; }
+
+/* Warehouse note on the order review: one clear full-width action, with room above and below. */
+.mobile-shell .dispatch-note-row { display:grid; gap:6px; margin:14px 0; }
+.mobile-shell .dispatch-note-button { width:100%; min-height:48px; background:white; border:1px solid var(--line); font-weight:600; }
+
+/* Create invoice (stage 3): total first, terms next, one primary button. */
+.mobile-shell .order-invoice { display:grid; gap:12px; margin:12px 0; }
+.mobile-shell .order-invoice>h3,.mobile-shell .order-invoice>p { margin:0; }
+.mobile-shell .order-invoice-total { display:flex; justify-content:space-between; align-items:baseline; }
+.mobile-shell .order-invoice-total strong { font-size:18px; }
+.mobile-shell .order-invoice label { display:grid; gap:6px; }
+.mobile-shell .order-invoice select { width:100%; min-height:48px; }
+.mobile-shell .order-invoice-note { font-size:12px; line-height:1.4; }
+.mobile-shell .order-invoice>button.primary,.mobile-shell .order-invoice .order-invoice-next { width:100%; min-height:52px; display:flex; align-items:center; justify-content:center; text-align:center; }
+.mobile-shell .order-invoice-done { font-size:16px; font-weight:600; }
+
+/* Awaiting invoice list on the store page: one row per order, actions underneath. */
+.mobile-shell .awaiting-invoices { display:grid; gap:12px; }
+.mobile-shell .awaiting-invoices h3 { margin:0; }
+.mobile-shell .awaiting-invoices ul { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+.mobile-shell .awaiting-invoices li { display:grid; gap:10px; padding-top:12px; border-top:1px solid var(--line); }
+.mobile-shell .awaiting-invoices li:first-child { border-top:0; padding-top:0; }
+.mobile-shell .awaiting-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.mobile-shell .awaiting-head span { font-weight:600; }
+.mobile-shell .awaiting-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.mobile-shell .awaiting-actions button { min-width:0; width:100%; min-height:48px; }
+.mobile-shell .order-invoice .invoice-pdf-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0; }
+.mobile-shell .order-invoice .invoice-pdf-actions button { min-width:0; width:100%; min-height:48px; }

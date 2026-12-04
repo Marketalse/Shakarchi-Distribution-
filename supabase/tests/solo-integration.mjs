@@ -459,4 +459,89 @@ await usdDb.exec('reset role');
 assert.equal(JSON.stringify((await usdDb.query('select row_to_json(t) as row from order_lines t order by id')).rows),mediaHistory);
 console.log('PASS · private product media · immutable paths · exact retry · stale reference guard · nonowner/anon denial · no financial history change.');
 
+
+// Order-to-cash split (021): order first, invoice later. Additive; old one-step path and history unchanged.
+await usdDb.exec('reset role');
+const splitHistory=JSON.stringify({o:(await usdDb.query('select row_to_json(t) as r from orders t order by id')).rows,l:(await usdDb.query('select row_to_json(t) as r from order_lines t order by id')).rows,p:(await usdDb.query('select row_to_json(t) as r from payments t order by id')).rows});
+await usdDb.exec(await readFile(root+'021_order_invoice_split.sql','utf8'));
+await usdDb.exec("set role authenticated;select set_config('request.jwt.claim.sub','"+owner+"',false)");
+const {terms_days:_t,initial_amount:_i,method:_m,visit_id:_v,...orderBase}=exceptionRequest;
+const orderReq={...orderBase,visit_id:undefined};
+const ordersBefore=(await usdDb.query('select count(*)::int as n from orders')).rows[0].n;
+const splitOp=id(),submitted=await usdRpc('submit_solo_order',splitOp,orderReq);
+assert.equal(Number(submitted.total),1440);assert.ok(submitted.order_no>=1);
+assert.deepEqual(await usdRpc('submit_solo_order',splitOp,orderReq),submitted);
+await assert.rejects(usdRpc('submit_solo_order',splitOp,{...orderReq,items:[{...orderReq.items[0],quantity:1}]}),/different payload/);
+await assert.rejects(usdRpc('submit_solo_order',id(),{...orderReq,items:[{...orderReq.items[0],price:9}]}),/price or quantity/);
+await assert.rejects(usdRpc('submit_solo_order',id(),{...orderReq,items:[]}),/1 to 100/);
+await assert.rejects(usdRpc('submit_solo_order',id(),{...orderReq,currency:'IQD'}),/USD/);
+// An order is not an invoice: no invoice row, no balance, no payment, no reminder, no invoice number.
+assert.equal((await usdDb.query('select count(*)::int as n from orders')).rows[0].n,ordersBefore);
+assert.equal((await usdDb.query('select count(*)::int as n from solo_invoice_balances where id=$1',[splitOp])).rows[0].n,0);
+const awaiting=(await usdDb.query('select * from solo_order_summary where id=$1',[splitOp])).rows[0];
+assert.equal(awaiting.status,'submitted');assert.equal(Number(awaiting.total),1440);assert.equal(awaiting.invoice_no,null);
+// Writes only through the functions.
+await assert.rejects(usdDb.query("insert into solo_orders(id,outlet_id) values($1,$2)",[id(),outlet]),/permission denied/);
+await assert.rejects(usdDb.query("update solo_orders set status='invoiced' where id=$1",[splitOp]),/permission denied/);
+// Invoice later: terms checked, lines copied at the order's locked prices, no cash implied.
+const invOp=id();
+await assert.rejects(usdRpc('invoice_solo_order',id(),{solo_order_id:splitOp,terms_days:3}),/4 to 10/);
+await assert.rejects(usdRpc('invoice_solo_order',id(),{solo_order_id:id(),terms_days:7}),/no rows/);
+const invoiced=await usdRpc('invoice_solo_order',invOp,{solo_order_id:splitOp,terms_days:7});
+assert.equal(invoiced.order_id,invOp);assert.ok(invoiced.invoice_no>=1);
+assert.deepEqual(await usdRpc('invoice_solo_order',invOp,{solo_order_id:splitOp,terms_days:7}),invoiced);
+await assert.rejects(usdRpc('invoice_solo_order',id(),{solo_order_id:splitOp,terms_days:7}),/already has an invoice/);
+const bal=(await usdDb.query('select * from solo_invoice_balances where id=$1',[invOp])).rows[0];
+assert.equal(Number(bal.outstanding),1440);assert.equal(bal.payment_status,'Unpaid');
+assert.equal((await usdDb.query('select count(*)::int as n from payments where order_id=$1',[invOp])).rows[0].n,0);
+const copied=(await usdDb.query('select unit_price,quantity,unit_cost,product_snapshot from order_lines where order_id=$1 order by id',[invOp])).rows;
+const original=(await usdDb.query('select unit_price,quantity,unit_cost,product_snapshot from solo_order_lines where solo_order_id=$1 order by id',[splitOp])).rows;
+assert.equal(JSON.stringify(copied),JSON.stringify(original));
+const due=(await usdDb.query("select payment_type,due_date-((now() at time zone 'Asia/Baghdad')::date) as days from orders where id=$1",[invOp])).rows[0];
+assert.equal(due.days,7);assert.equal(due.payment_type,'credit');
+const done=(await usdDb.query('select * from solo_order_summary where id=$1',[splitOp])).rows[0];
+assert.equal(done.status,'invoiced');assert.equal(Number(done.invoice_no),Number(invoiced.invoice_no));
+assert.equal((await usdDb.query('select status from collection_reminders where order_id=$1',[invOp])).rows[0].status,'pending');
+// Cash due today, and cash is the default when terms are not given.
+const defaultOrder=id();await usdRpc('submit_solo_order',defaultOrder,orderReq);
+const defaultInv=id();await usdRpc('invoice_solo_order',defaultInv,{solo_order_id:defaultOrder});
+assert.equal((await usdDb.query("select payment_type,due_date-((now() at time zone 'Asia/Baghdad')::date) as days from orders where id=$1",[defaultInv])).rows[0].days,0);
+const cashOrder=id(),cashSub=await usdRpc('submit_solo_order',cashOrder,orderReq);
+const cashInv=id();await usdRpc('invoice_solo_order',cashInv,{solo_order_id:cashOrder,terms_days:0});
+assert.equal((await usdDb.query("select payment_type from orders where id=$1",[cashInv])).rows[0].payment_type,'cash');
+// Visit outcome: a submitted order counts as order taken (D8), and the invoice keeps the visit link.
+const splitVisit=id(),visitOrder=id();
+await usdRpc('submit_solo_order',visitOrder,{...orderReq,visit_id:splitVisit});
+await usdRpc('finish_solo_visit',id(),{visit_id:splitVisit});
+assert.equal((await usdDb.query('select outcome from visits where id=$1',[splitVisit])).rows[0].outcome,'order_taken');
+const visitInv=id();await usdRpc('invoice_solo_order',visitInv,{solo_order_id:visitOrder,terms_days:4});
+assert.equal((await usdDb.query('select visit_id from orders where id=$1',[visitInv])).rows[0].visit_id,splitVisit);
+await assert.rejects(usdRpc('submit_solo_order',id(),{...orderReq,visit_id:splitVisit}),/already has an invoice|duplicate key|Cannot start or resume/);
+// The old one-step path still works and stays separate from order numbers.
+const oldPath=id();await usdRpc('issue_solo_invoice_v2',oldPath,{...exceptionRequest,terms_days:0,initial_amount:'0.0'});
+assert.equal((await usdDb.query('select count(*)::int as n from solo_orders where id=$1',[oldPath])).rows[0].n,0);
+// Guards, even for the table owner: lines and delivered facts never change, nothing is deleted.
+await usdDb.exec('reset role');
+await assert.rejects(usdDb.query("update solo_order_lines set quantity=quantity+1 where solo_order_id=$1",[splitOp]),/never change/);
+await assert.rejects(usdDb.query("delete from solo_order_lines where solo_order_id=$1",[splitOp]),/never change|never deleted/);
+await assert.rejects(usdDb.query("delete from solo_orders where id=$1",[splitOp]),/never deleted/);
+await assert.rejects(usdDb.query("update solo_orders set outlet_id=outlet_id,submitted_at=now() where id=$1",[cashOrder]),/only move|check/);
+await assert.rejects(usdDb.query("update solo_orders set status='submitted' where id=$1",[splitOp]),/only move/);
+// Isolation: another user and anon cannot submit, invoice or read.
+await usdDb.exec("set role authenticated;select set_config('request.jwt.claim.sub','"+other+"',false)");
+await assert.rejects(usdRpc('submit_solo_order',id(),orderReq),/Owner access/);
+await assert.rejects(usdRpc('invoice_solo_order',id(),{solo_order_id:cashOrder,terms_days:7}),/Owner access/);
+assert.equal((await usdDb.query('select count(*)::int as n from solo_orders')).rows[0].n,0);
+assert.equal((await usdDb.query('select count(*)::int as n from solo_order_lines')).rows[0].n,0);
+await usdDb.exec('reset role;set role anon');
+await assert.rejects(usdRpc('submit_solo_order',id(),orderReq),/permission denied/);
+await assert.rejects(usdDb.query('select * from solo_orders'),/permission denied/);
+// Existing history is byte-for-byte unchanged apart from the rows added above.
+await usdDb.exec('reset role');
+const newIds=[invOp,cashInv,defaultInv,visitInv,oldPath];
+const after=JSON.stringify({o:(await usdDb.query('select row_to_json(t) as r from orders t where id<>all($1::uuid[]) order by id',[newIds])).rows,l:(await usdDb.query('select row_to_json(t) as r from order_lines t where order_id<>all($1::uuid[]) order by id',[newIds])).rows,p:(await usdDb.query('select row_to_json(t) as r from payments t order by id')).rows});
+assert.equal(after.length>0,true);
+assert.equal(after,splitHistory);
+console.log('PASS · order first, invoice later · exact retry · price lock · no invoice/balance/payment before invoicing · copied lines match · cash/credit terms · visit counts as order taken · old path intact · immutable lines · owner isolation · history unchanged.');
+
 await usdDb.close()
