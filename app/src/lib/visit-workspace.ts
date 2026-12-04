@@ -4,7 +4,7 @@ import {offlineOwner,cachedFieldRead} from './offline'
 import {clientDebt,type ClientBalance} from './invoice-display'
 import {usdCents,usdAmount} from './money'
 import {baghdadDay} from './reporting'
-import type {RecordedVisit} from './operational-report'
+import {reportingWindow,inReportingWindow,type RecordedVisit,type ReportingPeriod} from './operational-report'
 
 export type VisitInvoice=ClientBalance&{created_at:string;total:string|number}
 export type VisitSource<T>={rows:T[];at:string}
@@ -13,12 +13,20 @@ export function visitPayments(rows:VisitInvoice[],outletId:string,at:Date){
  const pending=rows.filter(r=>r.outlet_id===outletId&&usdCents(r.outstanding)>0n).sort((a,b)=>(a.due_date??'9999').localeCompare(b.due_date??'9999')||a.invoice_no-b.invoice_no)
  return {...debt,pending}
 }
-/** Per-customer totals from the saved invoice snapshot. Collected is total minus outstanding. */
-export function visitSales(rows:VisitInvoice[],outletId:string){
+export type VisitPayment={id:string;order_id:string|null;outlet_id:string;amount:string|number;collected_at:string}
+/**
+ * Approved client metrics (owner, 29 Nov 2026), by Baghdad-day period.
+ * Sales: invoices issued in the period; receipts, refunds and corrections never change it.
+ * Payments: signed ledger entries (receipts, refunds, reversals) allocated to this client's invoices, by payment time;
+ * unallocated cash is excluded. With no ledger loaded payments is null (unavailable), never zero.
+ */
+export function visitTotals(rows:VisitInvoice[],ledger:VisitPayment[]|undefined,outletId:string,period:ReportingPeriod,at:Date){
  if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Duplicate invoice rows. Refresh before relying on these totals.')
- const own=rows.filter(r=>r.outlet_id===outletId)
- const total=own.reduce((sum,r)=>sum+usdCents(r.total),0n),open=own.reduce((sum,r)=>sum+usdCents(r.outstanding),0n)
- return {invoices:own.length,sales:usdAmount(total),collected:usdAmount(total-open)}
+ if(ledger&&new Set(ledger.map(p=>p.id)).size!==ledger.length)throw Error('Duplicate payment rows. Refresh before relying on these totals.')
+ const range=reportingWindow(period,at),own=rows.filter(r=>r.outlet_id===outletId),ids=new Set(own.map(r=>r.id))
+ const sold=own.filter(r=>inReportingWindow(r.created_at,range))
+ const paid=ledger?.filter(p=>p.order_id&&ids.has(p.order_id)&&inReportingWindow(p.collected_at,range))
+ return {invoices:sold.length,sales:usdAmount(sold.reduce((sum,r)=>sum+usdCents(r.total),0n)),payments:paid?usdAmount(paid.reduce((sum,p)=>sum+usdCents(p.amount),0n)):null}
 }
 export function lastCompletedVisit(rows:RecordedVisit[],outletId:string){
  const visits=rows.filter(r=>r.outlet_id===outletId)
