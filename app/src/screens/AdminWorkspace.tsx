@@ -8,6 +8,7 @@ import {AdminAdvisor} from './AdminAdvisor';
 import {invoiceGrossProfit} from '../lib/finance-reports';
 import {watchAdminRefresh} from '../lib/admin-refresh';
 import {operationalReport} from '../lib/operational-report';
+import {managementReport} from '../lib/management-report';
 import {catalogSales} from '../lib/catalog-report';
 import {PAGE_SIZES, pageSlice, activeSwitchRequest} from '../lib/catalog-display';
 import {operation, soloApi} from '../lib/solo-api';
@@ -180,6 +181,22 @@ function FieldOperations() {
  </>}
  </Panel>
 }
+function ManagementPanel() {
+ const {data,period,clock}=useWorkspace()
+ let r:ReturnType<typeof managementReport>|undefined,error=''
+ try{r=managementReport(data,period,new Date(clock))}catch(e){error=fail(e)}
+ return <Panel title="Management view · USD" action={<span className="admin-badge">Selected invoice period</span>}>
+ {error?<p role="alert" className="error">{error}</p>:r&&<>
+ <div className="admin-metrics four">
+ <Metric label="Average order value" value={r.averageOrder===null?'—':formatUsd(r.averageOrder)} detail={r.invoices+' invoices issued in period'} />
+ <Metric label="New clients" value={r.newClients===null?'—':r.newClients} detail="Registered in period · archived excluded" />
+ <Metric label="Open, nothing paid" value={r.unpaidUntouched.count} detail={formatUsd(r.unpaidUntouched.amount)+' · all dates'} />
+ <Metric label="Unallocated payments" value={r.unallocated.count} detail={formatUsd(r.unallocated.amount)+' · not tied to an invoice'} />
+ </div>
+ <details><summary>Sales by client area</summary>{r.byArea.length?<div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Area</th><th>Invoices</th><th>Sales · USD</th><th>Share</th></tr></thead><tbody>{r.byArea.map(a=><tr key={a.area}><td>{a.area}</td><td>{a.invoices}</td><td>{formatUsd(a.sales)}</td><td>{a.share===null?'—':a.share+'%'}</td></tr>)}</tbody></table></div>:<p>No issued sales in this period.</p>}</details>
+ </>}
+ </Panel>
+}
 function GrossProfitPanel() {
  const {data,period,clock}=useWorkspace();
  let result:ReturnType<typeof invoiceGrossProfit>|undefined,error='';
@@ -227,6 +244,7 @@ function Overview() {
 </div>
   {summary.report.discrepancy !== '0.00' && <p role="alert" className="error">Payment reconciliation required: {formatUsd(summary.report.discrepancy)} difference. Refresh before relying on this report.</p>}
   {summary.report.unallocatedCash !== '0.00' && <p className="warn-text">Unallocated cash {formatUsd(summary.report.unallocatedCash)} is separate from invoice collection progress.</p>}
+  <ManagementPanel />
   <Panel title="Sales by brand → model → item">
 <p className="admin-subtle">Issued invoice cohort · USD · original invoice descriptions</p>
 {groupError ? <p role="alert">{groupError}</p> : !salesGroups.length ? <p>No issued sales in this period.</p> : [...new Set(salesGroups.map(r=>r.brand))].map(brand=><details key={brand}><summary>{brand} · {formatUsd(sumUsd(salesGroups.filter(r=>r.brand===brand).map(r=>r.total)))}</summary>{[...new Set(salesGroups.filter(r=>r.brand===brand).map(r=>r.line))].map(line=><details key={line}><summary>{line} · {formatUsd(sumUsd(salesGroups.filter(r=>r.brand===brand&&r.line===line).map(r=>r.total)))}</summary><ul>{salesGroups.filter(r=>r.brand===brand&&r.line===line).map(row=><li key={row.variant}>{row.variant}: {formatUsd(row.total)}</li>)}</ul></details>)}</details>)}
