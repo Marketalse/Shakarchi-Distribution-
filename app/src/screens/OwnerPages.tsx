@@ -45,7 +45,7 @@ export function Orders({embedded=false}:{embedded?:boolean}={}) {
   const remainingIqd = (() => { try { return iqd && selected ? usdToIqd(selected.outstanding, iqd.rate) : undefined } catch { return undefined } })()
   const lines=lineState?.id===selected?.id ? lineState?.rows : undefined
   const lineError=lineState?.id===selected?.id ? lineState?.error : undefined
-  const logo=import.meta.env.VITE_COMPANY_LOGO_URL as string | undefined
+  const logo=(import.meta.env.VITE_COMPANY_LOGO_URL as string | undefined)||'/mobile-assets/company-logo.png'
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
