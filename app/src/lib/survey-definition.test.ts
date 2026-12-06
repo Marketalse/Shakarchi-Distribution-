@@ -62,6 +62,6 @@ describe('survey definition', () => {
 describe('brand census starter', () => {
   it('is publishable and keeps the names the phone looks for', () => {
     expect(publishProblems('Brand census', censusStarter())).toEqual([])
-    expect(censusStarter().map(q => [q.name, q.type, q.required])).toEqual([['seen', 'boolean', true], ['other_brand', 'text', false]])
+    expect(censusStarter().map(q => [q.name, q.type, q.required])).toEqual([['seen', 'boolean', true], ['other_brand', 'text', false], ['model', 'text', false]])
   })
 })

@@ -1,12 +1,15 @@
 /** Brand census (phone): per shop, tick which competitor brands are on the shelf (no price) and type brands not in our list.
  *  Nothing new is stored. Each ticked brand is one ordinary survey answer on a published "Brand census" survey
- *  (question `seen`, yes/no, required; optional text `other_brand`), saved through the existing offline queue and submit_solo_survey_v2. */
+ *  (question `seen`, yes/no, required; optional text `other_brand` and `model`), saved through the existing offline queue and submit_solo_survey_v2. */
 import { newSurveyDraft, type CaptureDraft, type CaptureSession, type SurveyVersion } from './capture-store'
 import type { SurveyBrand } from './types'
 import type { TypedAnswers } from './survey-fill'
 
-export type CensusIds = { seen: string; other?: string }
-export type CensusPick = { brandIds: string[]; typed: string[]; none: boolean }
+export type CensusIds = { seen: string; other?: string; model?: string }
+/** `models` are the model names seen for that brand (typed or picked); none means the brand was seen but the model is unknown. */
+export type CensusBrand = { brandId: string; models: string[] }
+export type CensusTyped = { name: string; models: string[] }
+export type CensusPick = { brands: CensusBrand[]; typed: CensusTyped[]; none: boolean }
 
 /** The newest published survey the census can answer completely: a required yes/no `seen`, nothing else required. */
 export function censusVersion(versions: SurveyVersion[]): { version: SurveyVersion; ids: CensusIds } | undefined {
@@ -18,7 +21,8 @@ export function censusVersion(versions: SurveyVersion[]): { version: SurveyVersi
       if (!seen) return undefined
       const other = v.questions.find(q => q.id === 'other_brand' && q.type === 'text')
       if (v.questions.some(q => q.required && q.id !== 'seen')) return undefined
-      return { version: v, ids: { seen: seen.id, other: other?.id } }
+      const model = v.questions.find(q => q.id === 'model' && q.type === 'text')
+      return { version: v, ids: { seen: seen.id, other: other?.id, model: model?.id } }
     })
     .filter((c): c is Candidate => Boolean(c))
     .sort((a, b) => (b.version.version_no ?? 0) - (a.version.version_no ?? 0))[0]
@@ -40,18 +44,26 @@ export function matchBrand(name: string, brands: SurveyBrand[]): SurveyBrand | u
   return brands.find(b => b.name.trim().toLowerCase() === key)
 }
 
-/** Drafts ready to queue: one per ticked brand, one per typed brand (no brand id, name in `other_brand`), or one "none seen" answer. */
+/** Drafts ready to queue: one per brand and model seen. A brand with no model gets one brand-only answer. A typed brand has no brand id and its name in `other_brand`. Or one "none seen" answer. */
 export function censusDrafts(session: CaptureSession, version: SurveyVersion, ids: CensusIds, pick: CensusPick) {
   const make = (brandId: string, answers: TypedAnswers) => ({
     draft: { ...newSurveyDraft(session), version_id: version.id, brand_id: brandId, contract: 2 as const } satisfies CaptureDraft, answers,
   })
   if (pick.none) return [make('', { [ids.seen]: false })]
-  const typed = cleanTyped(pick.typed)
+  const typed = pick.typed.map(t => ({ name: cleanTyped([t.name])[0] ?? '', models: cleanTyped(t.models) })).filter(t => t.name)
+  const anyModel = pick.brands.some(b => cleanTyped(b.models).length) || typed.some(t => t.models.length)
   if (typed.length && !ids.other) throw Error('The Brand census survey has no "other_brand" question, so typed brands cannot be saved.')
-  const rows = [
-    ...pick.brandIds.map(id => make(id, { [ids.seen]: true })),
-    ...typed.map(name => make('', { [ids.seen]: true, [ids.other!]: name })),
-  ]
+  if (anyModel && !ids.model) throw Error('The Brand census survey has no "model" question, so models cannot be saved.')
+  const rows: ReturnType<typeof make>[] = []
+  for (const b of pick.brands) {
+    const models = cleanTyped(b.models)
+    if (!models.length) rows.push(make(b.brandId, { [ids.seen]: true }))
+    for (const m of models) rows.push(make(b.brandId, { [ids.seen]: true, [ids.model!]: m }))
+  }
+  for (const t of typed) {
+    if (!t.models.length) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name }))
+    for (const m of t.models) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name, [ids.model!]: m }))
+  }
   if (!rows.length) throw Error('Tick at least one brand, type one, or choose "No competitor brands here".')
   return rows
 }

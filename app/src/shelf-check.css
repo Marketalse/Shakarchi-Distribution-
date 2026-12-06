@@ -19,3 +19,4 @@
 /* Brand census reuses the shelf-check look. Controls stay tap-sized (44 px). */
 .shelf-check .form > label input { min-height:44px; }
 .shelf-check .shelf-chip:disabled { opacity:.6; cursor:default; }
+.shelf-check .census-models { border:0; padding:8px 0 0; }
