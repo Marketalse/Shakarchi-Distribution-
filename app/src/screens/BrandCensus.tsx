@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { db } from '../lib/db'
 import { queueSurveyDraft, type CaptureReference, type CaptureSession } from '../lib/capture-store'
-import { censusDrafts, censusKey, censusVersion, cleanTyped, matchBrand } from '../lib/census'
+import { censusDrafts, censusKey, censusVersion, cleanTyped, isPlaceholderBrand, matchBrand } from '../lib/census'
 import { shelfModels } from '../lib/shelf-check'
 import '../shelf-check.css'
 
@@ -19,7 +19,7 @@ type Props = {
  *  Saves ordinary survey answers (one per brand and model) through the existing offline queue. */
 export function BrandCensus({ reference, session, saved, onSaved, onCancel }: Props) {
   const found = useMemo(() => censusVersion(reference.versions), [reference.versions])
-  const brands = useMemo(() => reference.brands.filter(b => !b.is_own && b.active), [reference.brands])
+  const brands = useMemo(() => reference.brands.filter(b => !b.is_own && b.active && !isPlaceholderBrand(b)), [reference.brands])
   const products = reference.products ?? []
   const [search, setSearch] = useState('')
   const [ticked, setTicked] = useState<string[]>([])
@@ -64,7 +64,7 @@ export function BrandCensus({ reference, session, saved, onSaved, onCancel }: Pr
     setBusy(true); setError('')
     try {
       const pick = { brands: ticked.map(id => ({ brandId: id, models: models[id] ?? [] })), typed, none }
-      const drafts = censusDrafts(session, found!.version, found!.ids, pick, saved)
+      const drafts = censusDrafts(session, found!.version, found!.ids, pick, saved, reference.brands.find(isPlaceholderBrand)?.id ?? '')
       for (const { draft, answers } of drafts) await queueSurveyDraft(db, draft, answers)
       onSaved(drafts.length)
     } catch (failure) { setError((failure as Error).message); setBusy(false) }

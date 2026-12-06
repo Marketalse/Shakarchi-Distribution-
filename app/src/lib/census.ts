@@ -5,6 +5,9 @@ import { newSurveyDraft, type CaptureDraft, type CaptureSession, type SurveyVers
 import type { SurveyBrand } from './types'
 import type { TypedAnswers } from './survey-fill'
 
+/** Typed brands are saved under this one placeholder brand (the database needs a listed brand); the real name goes in `other_brand`. */
+export const PLACEHOLDER_BRAND = 'Not in list (typed)'
+export const isPlaceholderBrand = (b: { name: string }) => b.name === PLACEHOLDER_BRAND
 export type CensusIds = { seen: string; other?: string; model?: string }
 /** `models` are the model names seen for that brand (typed or picked); none means the brand was seen but the model is unknown. */
 export type CensusBrand = { brandId: string; models: string[] }
@@ -45,7 +48,7 @@ export function matchBrand(name: string, brands: SurveyBrand[]): SurveyBrand | u
 }
 
 /** Key of one census row: brand id (or the typed brand name) and model, lower case. A brand-only row has an empty model. */
-export const censusKey = (brandId: string, typedName: string, model: string) => (brandId || 'typed:' + typedName.trim().toLowerCase()) + '|' + model.trim().toLowerCase()
+export const censusKey = (brandId: string, typedName: string, model: string) => (typedName.trim() ? 'typed:' + typedName.trim().toLowerCase() : brandId) + '|' + model.trim().toLowerCase()
 /** Keys of census answers already saved in this visit (queued or synced), read from the drafts. */
 export function savedCensusKeys(drafts: CaptureDraft[], version: SurveyVersion, ids: CensusIds): Set<string> {
   const keys = new Set<string>()
@@ -56,14 +59,15 @@ export function savedCensusKeys(drafts: CaptureDraft[], version: SurveyVersion, 
   return keys
 }
 
-/** Drafts ready to queue: one per brand and model seen. A brand with no model gets one brand-only answer. A typed brand has no brand id and its name in `other_brand`. Or one "none seen" answer. */
-export function censusDrafts(session: CaptureSession, version: SurveyVersion, ids: CensusIds, pick: CensusPick, saved: Set<string> = new Set()) {
+/** Drafts ready to queue: one per brand and model seen. A brand with no model gets one brand-only answer. A typed brand is saved under the placeholder brand with its name in `other_brand`. Or one "none seen" answer. */
+export function censusDrafts(session: CaptureSession, version: SurveyVersion, ids: CensusIds, pick: CensusPick, saved: Set<string> = new Set(), placeholderId = '') {
   const make = (brandId: string, answers: TypedAnswers) => ({
     draft: { ...newSurveyDraft(session), version_id: version.id, brand_id: brandId, contract: 2 as const } satisfies CaptureDraft, answers,
   })
   if (pick.none) return [make('', { [ids.seen]: false })]
   const typed = pick.typed.map(t => ({ name: cleanTyped([t.name])[0] ?? '', models: cleanTyped(t.models) })).filter(t => t.name)
   const anyModel = pick.brands.some(b => cleanTyped(b.models).length) || typed.some(t => t.models.length)
+  if (typed.length && !placeholderId) throw Error('The "Not in list (typed)" brand is not on this phone yet. Sync once and try again.')
   if (typed.length && !ids.other) throw Error('The Brand census survey has no "other_brand" question, so typed brands cannot be saved.')
   if (anyModel && !ids.model) throw Error('The Brand census survey has no "model" question, so models cannot be saved.')
   const rows: ReturnType<typeof make>[] = []
@@ -75,8 +79,8 @@ export function censusDrafts(session: CaptureSession, version: SurveyVersion, id
     for (const m of models) if (fresh(b.brandId, '', m)) rows.push(make(b.brandId, { [ids.seen]: true, [ids.model!]: m }))
   }
   for (const t of typed) {
-    if (!t.models.length && !anySaved('', t.name)) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name }))
-    for (const m of t.models) if (fresh('', t.name, m)) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name, [ids.model!]: m }))
+    if (!t.models.length && !anySaved('', t.name)) rows.push(make(placeholderId, { [ids.seen]: true, [ids.other!]: t.name }))
+    for (const m of t.models) if (fresh('', t.name, m)) rows.push(make(placeholderId, { [ids.seen]: true, [ids.other!]: t.name, [ids.model!]: m }))
   }
   if (!rows.length) throw Error(saved.size ? 'Nothing new to save. Tick another brand or model.' : 'Tick at least one brand, type one, or choose "No competitor brands here".')
   return rows

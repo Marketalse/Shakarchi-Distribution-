@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { censusDrafts, censusKey, censusVersion, cleanTyped, matchBrand, savedCensusKeys } from './census'
+import { PLACEHOLDER_BRAND, censusDrafts, censusKey, censusVersion, cleanTyped, matchBrand, savedCensusKeys } from './census'
 import type { CaptureSession, SurveyVersion } from './capture-store'
 
 const q = (id: string, type: string, required: boolean) => ({ id, label: id, type, required })
@@ -23,10 +23,10 @@ describe('census answers', () => {
   it('makes one answer per brand and model, brand-only when no model, and typed brands with their models', () => {
     const rows = censusDrafts(session, census(1), ids, {
       brands: [{ brandId: 'b1', models: ['PULSE', 'pulse', 'PULSE X'] }, { brandId: 'b2', models: [] }],
-      typed: [{ name: ' New  Vape ', models: ['Z1'] }, { name: 'Zed Bar', models: [] }], none: false })
+      typed: [{ name: ' New  Vape ', models: ['Z1'] }, { name: 'Zed Bar', models: [] }], none: false }, new Set(), 'ph')
     expect(rows.map(r => [r.draft.brand_id, r.answers])).toEqual([
       ['b1', { seen: true, model: 'PULSE' }], ['b1', { seen: true, model: 'PULSE X' }], ['b2', { seen: true }],
-      ['', { seen: true, other_brand: 'New Vape', model: 'Z1' }], ['', { seen: true, other_brand: 'Zed Bar' }],
+      ['ph', { seen: true, other_brand: 'New Vape', model: 'Z1' }], ['ph', { seen: true, other_brand: 'Zed Bar' }],
     ])
     expect(new Set(rows.map(r => r.draft.id)).size).toBe(5)
   })
@@ -35,7 +35,8 @@ describe('census answers', () => {
     expect(() => censusDrafts(session, census(1), ids, { brands: [], typed: [], none: false })).toThrow(/Tick at least one/)
   })
   it('cannot save typed brands or models when the survey lacks those questions', () => {
-    expect(() => censusDrafts(session, census(1), { seen: 'seen', model: 'model' }, { brands: [], typed: [{ name: 'X', models: [] }], none: false })).toThrow(/other_brand/)
+    expect(() => censusDrafts(session, census(1), { seen: 'seen', model: 'model' }, { brands: [], typed: [{ name: 'X', models: [] }], none: false }, new Set(), 'ph')).toThrow(/other_brand/)
+    expect(() => censusDrafts(session, census(1), ids, { brands: [], typed: [{ name: 'X', models: [] }], none: false })).toThrow(/not on this phone/)
     expect(() => censusDrafts(session, census(1), { seen: 'seen' }, { brands: [{ brandId: 'b1', models: ['A'] }], typed: [], none: false })).toThrow(/"model"/)
   })
 })
@@ -56,5 +57,15 @@ describe('several rounds in one visit', () => {
     expect(second.map(r => r.answers)).toEqual([{ seen: true, model: 'PULSE X' }])
     expect(() => censusDrafts(session, census(1), ids, { brands: [{ brandId: 'b1', models: ['PULSE'] }], typed: [], none: false }, saved)).toThrow(/Nothing new/)
     expect(() => censusDrafts(session, census(1), ids, { brands: [{ brandId: 'b1', models: [] }], typed: [], none: false }, saved)).toThrow(/Nothing new/)
+  })
+})
+
+describe('typed brands saved under the placeholder', () => {
+  it('count as already saved by their typed name, not by the placeholder id', () => {
+    const rows = censusDrafts(session, census(1), ids, { brands: [], typed: [{ name: 'A', models: ['m'] }, { name: 'B', models: ['m'] }], none: false }, new Set(), 'ph')
+    const saved = savedCensusKeys(rows.map(r => ({ ...r.draft, answers: r.answers, status: 'synced' as const })), census(1), ids)
+    expect(saved.size).toBe(2)
+    expect(() => censusDrafts(session, census(1), ids, { brands: [], typed: [{ name: 'a', models: ['M'] }], none: false }, saved, 'ph')).toThrow(/Nothing new/)
+    expect(PLACEHOLDER_BRAND).toBe('Not in list (typed)')
   })
 })

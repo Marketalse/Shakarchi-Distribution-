@@ -18,7 +18,7 @@ import { answersFromSurvey, rawFromSurvey, surveyDataFromRaw } from '../lib/surv
 import { shelfVersion } from '../lib/shelf-check'
 import { ShelfCheck } from './ShelfCheck'
 import { BrandCensus } from './BrandCensus'
-import { censusVersion, savedCensusKeys } from '../lib/census'
+import { censusVersion, isPlaceholderBrand, savedCensusKeys } from '../lib/census'
 
 /** The survey renderer is a large library, so it loads only when a Survey Build Lab survey is opened. */
 const SurveyFill = lazy(() => import('./SurveyFill'))
@@ -172,7 +172,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
   }
   async function censusSaved(count:number) {
     setCensus(false);setError('')
-    setNotice(count+(count===1?' brand':' brands')+' saved on this device. Waiting to sync.')
+    setNotice(count+(count===1?' answer':' answers')+' saved on this device. Waiting to sync.')
     await refreshSaved()
     if(navigator.onLine && supabase){
       try{await onSyncRequested();setNotice('Brand census saved and synced.')}
@@ -215,7 +215,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
         <div className="survey-selected-type"><strong>{version.title}</strong><button type="button" className="link" disabled={busy} onClick={()=>change({version_id:'',brand_id:'',product_id:'',contract:undefined,raw_answers:{}})}>Change survey type</button></div>
         {version.definition ? <div className="form">
           <fieldset disabled={busy} className="retail-fields form">
-            <label>Competitor brand<select required value={draft.brand_id} onChange={e=>{setError('');change({brand_id:e.target.value,product_id:''})}}><option value="">Choose competitor</option>{reference.brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+            <label>Competitor brand<select required value={draft.brand_id} onChange={e=>{setError('');change({brand_id:e.target.value,product_id:''})}}><option value="">Choose competitor</option>{reference.brands.filter(b=>!isPlaceholderBrand(b)).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             {(reference.products??[]).some(p=>p.brand_id===draft.brand_id) && <label>Product (optional)<select value={draft.product_id??''} onChange={e=>change({product_id:e.target.value})}><option value="">Not listed</option>{(reference.products??[]).filter(p=>p.brand_id===draft.brand_id).map(p=><option key={p.id} value={p.id}>{p.product_line} · {p.flavour}</option>)}</select></label>}
           </fieldset>
           <SurveyPhoto key={draft.id} draftId={draft.id} ownerId={ownerId} disabled={busy} onError={setError} />
