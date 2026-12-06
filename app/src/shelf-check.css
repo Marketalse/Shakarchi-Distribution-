@@ -16,3 +16,6 @@
 .shelf-check .shelf-review li { display:grid; gap:2px; padding:10px 12px; border:1px solid #e1e5eb; border-radius:12px; background:#fff; }
 .shelf-check .shelf-review span { font-size:13px; color:#556070; }
 .shelf-check .survey-type-option { width:100%; }
+/* Brand census reuses the shelf-check look. Controls stay tap-sized (44 px). */
+.shelf-check .form > label input { min-height:44px; }
+.shelf-check .shelf-chip:disabled { opacity:.6; cursor:default; }

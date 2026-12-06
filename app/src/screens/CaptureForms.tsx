@@ -17,6 +17,8 @@ import { liveQuery } from 'dexie'
 import { answersFromSurvey, rawFromSurvey, surveyDataFromRaw } from '../lib/survey-fill'
 import { shelfVersion } from '../lib/shelf-check'
 import { ShelfCheck } from './ShelfCheck'
+import { BrandCensus } from './BrandCensus'
+import { censusVersion } from '../lib/census'
 
 /** The survey renderer is a large library, so it loads only when a Survey Build Lab survey is opened. */
 const SurveyFill = lazy(() => import('./SurveyFill'))
@@ -76,6 +78,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
   const [saved,setSaved]=useState<CaptureDraft[]>([])
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
   const [shelf,setShelf]=useState(false)
+  const [census,setCensus]=useState(false)
   const busyRef=useRef(false)
   const version=reference?.versions.find(v=>v.id===draft?.version_id)
 
@@ -167,6 +170,16 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
       await refreshSaved()
     }
   }
+  async function censusSaved(count:number) {
+    setCensus(false);setError('')
+    setNotice(count+(count===1?' brand':' brands')+' saved on this device. Waiting to sync.')
+    await refreshSaved()
+    if(navigator.onLine && supabase){
+      try{await onSyncRequested();setNotice('Brand census saved and synced.')}
+      catch{setNotice('Saved on this device. Review its status below or retry Sync.')}
+      await refreshSaved()
+    }
+  }
   async function review(row:CaptureDraft) {
     if(!session || busyRef.current)return
     if(draft?.version_id || draft?.brand_id || Object.values(draft?.raw_answers ?? {}).some(Boolean)){setError('Submit your current draft before opening another.');return}
@@ -180,6 +193,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     catch(failure){setError(String((failure as Error).message))}
   }
   // Owner rule (3 Dec 2026): when the shelf check is available it replaces the one-brand price forms; they stay published only as its backing form.
+  const censusOn=Boolean(reference && censusVersion(reference.versions))
   const shelfOnly=(reference?.products?.length ?? 0)>0 && Boolean(reference && shelfVersion(reference.versions))
   return <section>
     <h2>Survey forms</h2>
@@ -189,11 +203,13 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     {!reference && <p>Connect and Sync once to save published forms for offline use. Your survey templates have not been created for you.</p>}
     {reference && !reference.versions.length && <p>No published survey yet. Your templates can be added in owner tools when ready.</p>}
     {draft && reference && !session?.finish_requested && <>
-      {shelf && session ? <ShelfCheck reference={reference} session={session} onCancel={()=>setShelf(false)} onSaved={count=>void shelfSaved(count)} />
+      {census && session ? <BrandCensus reference={reference} session={session} already={saved.filter(d=>d.version_id===censusVersion(reference.versions)?.version.id && d.brand_id && ['queued','synced'].includes(d.status)).map(d=>d.brand_id)} onCancel={()=>setCensus(false)} onSaved={count=>void censusSaved(count)} />
+      : shelf && session ? <ShelfCheck reference={reference} session={session} onCancel={()=>setShelf(false)} onSaved={count=>void shelfSaved(count)} />
       : !version && reference.versions.length>0 ? <section className="survey-type-menu" aria-labelledby="survey-type-title">
         <h3 id="survey-type-title">Choose a survey type</h3>
         <p className="muted">Only published templates synced to this device are listed.</p>
-        <div>{reference.versions.filter(v=>!shelfOnly||!shelfVersion([v])).map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',product_id:'',contract:v.definition?2:undefined,raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}
+        <div>{reference.versions.filter(v=>(!shelfOnly||!shelfVersion([v])) && !(censusOn && censusVersion([v]))).map(v=><button type="button" key={v.id} disabled={busy} className="survey-type-option" onClick={()=>change({version_id:v.id,brand_id:'',product_id:'',contract:v.definition?2:undefined,raw_answers:{}})}><MobileIcon name="check" size={20}/><span>{v.title}</span><span aria-hidden="true">›</span></button>)}
+          {censusOn && <button type="button" disabled={busy} className="survey-type-option" onClick={()=>{setError('');setCensus(true)}}><MobileIcon name="check" size={20}/><span>Brand census (which brands are here)</span><span aria-hidden="true">›</span></button>}
           {(reference.products?.length ?? 0)>0 && shelfVersion(reference.versions) && <button type="button" disabled={busy} className="survey-type-option" onClick={()=>{setError('');setShelf(true)}}><MobileIcon name="check" size={20}/><span>Competitor shelf check (price and flavors)</span><span aria-hidden="true">›</span></button>}</div>
       </section> : version ? <>
         <div className="survey-selected-type"><strong>{version.title}</strong><button type="button" className="link" disabled={busy} onClick={()=>change({version_id:'',brand_id:'',product_id:'',contract:undefined,raw_answers:{}})}>Change survey type</button></div>
