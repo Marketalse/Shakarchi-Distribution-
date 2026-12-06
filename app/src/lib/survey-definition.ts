@@ -28,6 +28,12 @@ export const competitorStarter = (): BuilderQuestion[] => [
   { name: 'promotion_offer', title: 'Promotion details', type: 'text', required: false, choices: [], images: [], scaleSteps: 5, lowLabel: '', highLabel: '' },
 ]
 
+/** Brand census: which competitor brands a shop carries. Fixed names `seen` and `other_brand` are what the phone's Brand census looks for. */
+export const censusStarter = (): BuilderQuestion[] => [
+  { name: 'seen', title: 'Is this brand on the shelf?', type: 'boolean', required: true, choices: [], images: [], scaleSteps: 5, lowLabel: '', highLabel: '' },
+  { name: 'other_brand', title: 'Brand name (only for a brand not in the list)', type: 'text', required: false, choices: [], images: [], scaleSteps: 5, lowLabel: '', highLabel: '' },
+]
+
 export function moveQuestion<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const to = index + direction
   if (index < 0 || index >= list.length || to < 0 || to >= list.length) return list

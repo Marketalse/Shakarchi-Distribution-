@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { operation, soloApi } from '../lib/solo-api'
 import { QueuedLocally } from '../lib/offline'
 import {
-  QUESTION_TYPES, MAX_QUESTIONS, hasChoices, imagePaths, withImages, type ScaleSteps, competitorStarter, emptyQuestion, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson,
+  QUESTION_TYPES, MAX_QUESTIONS, hasChoices, imagePaths, withImages, type ScaleSteps, competitorStarter, censusStarter, emptyQuestion, fromSurveyJson, moveQuestion, publishProblems, surveyStatus, toSurveyJson,
   type BuilderQuestion, type QuestionType, type SurveyDefinition, type SurveyStatus,
 } from '../lib/survey-definition'
 import { blobToDataUrl, loadSurveyImages, prepareSurveyImage, uploadSurveyImage } from '../lib/survey-images'
@@ -81,6 +81,7 @@ export function SurveyBuildLab() {
       <div className="survey-lab-actions">
         <button type="button" className="admin-primary" onClick={() => openBuilder()}>+ New survey</button>
         <button type="button" className="admin-secondary" onClick={() => { setEditing({ title: 'Competitor survey', description: 'Competitor price, availability and promotion at a retail outlet.', questions: competitorStarter(), baseVersionId: null }); setNotice(''); setTab('Builder') }}>Start from the competitor survey</button>
+        <button type="button" className="admin-secondary" onClick={() => { setEditing({ title: 'Brand census', description: 'Which competitor brands this shop carries. No prices.', questions: censusStarter(), baseVersionId: null }); setNotice(''); setTab('Builder') }}>Start from the brand census</button>
       </div>
       <p className="admin-subtle">Outlet, competitor and product are picked on the phone for every survey, so they are not questions here.</p>
       {loaded && !rows.length && !loadError && <p className="admin-empty">No surveys yet. Start from the competitor survey, or create your own.</p>}
