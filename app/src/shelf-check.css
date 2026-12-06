@@ -25,3 +25,6 @@
 .shelf-check .census-row { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 12px; border:2px solid #e1e5eb; border-radius:12px; background:#fff; font-weight:600; font-size:14px; overflow-wrap:anywhere; cursor:pointer; }
 .shelf-check .census-row.on { background:var(--lime,#c8f04a); border-color:var(--ink,#1d2a44); }
 .shelf-check .census-row input { width:22px; height:22px; flex:none; margin:0; }
+/* Shelf check speed-ups: chosen brand line and price warning. */
+.shelf-check .shelf-brand { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:0; }
+.shelf-check .shelf-warn { margin:0; padding:8px 12px; border-radius:12px; background:#fff4d6; border:1px solid #e3b341; font-size:14px; }
