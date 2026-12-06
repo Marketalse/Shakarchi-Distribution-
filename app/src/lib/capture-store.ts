@@ -121,7 +121,7 @@ export async function flushCapture(db: LocalDb, ownerId: string, remote: Capture
     const drafts=await db.capture_drafts.where('session_id').equals(session.id).sortBy('created_at')
     for (const draft of drafts) {
       if (draft.owner_id!==ownerId || draft.status!=='queued') continue
-      const base={version_id:draft.version_id,outlet_id:draft.outlet_id,visit_id:session.server_visit_id,brand_id:draft.brand_id,answers:draft.answers}
+      const base={version_id:draft.version_id,outlet_id:draft.outlet_id,visit_id:session.server_visit_id,brand_id:draft.brand_id || null,answers:draft.answers}
       /** Survey Build Lab surveys (contract 2) also carry the optional competitor product and use submit_solo_survey_v2. */
       const photo=draft.contract===2 ? await db.attachments.get(draft.id) : undefined
       const request:Record<string,unknown>=draft.final_request ?? (draft.contract===2 ? {...base,product_id:draft.product_id||null,contract:2,...(photo ? {photo_path:photo.path} : {})} : base)

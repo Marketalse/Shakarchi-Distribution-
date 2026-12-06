@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { competitorStarter, emptyQuestion, flatQuestions, fromSurveyJson, moveQuestion, phoneDefinition, publishProblems, surveyStatus, toSurveyJson, type BuilderQuestion } from './survey-definition'
+import { censusStarter, competitorStarter, emptyQuestion, flatQuestions, fromSurveyJson, moveQuestion, phoneDefinition, publishProblems, surveyStatus, toSurveyJson, type BuilderQuestion } from './survey-definition'
 
 const q = (over: Partial<BuilderQuestion>): BuilderQuestion => ({ ...emptyQuestion('text'), title: 'Label', ...over })
 
@@ -56,5 +56,12 @@ describe('survey definition', () => {
     expect(surveyStatus({ status: 'active', hasDraft: true, latestVersion: null })).toBe('draft')
     expect(surveyStatus({ status: 'active', hasDraft: false, latestVersion: 2 })).toBe('published')
     expect(surveyStatus({ status: 'archived', hasDraft: false, latestVersion: 2 })).toBe('archived')
+  })
+})
+
+describe('brand census starter', () => {
+  it('is publishable and keeps the names the phone looks for', () => {
+    expect(publishProblems('Brand census', censusStarter())).toEqual([])
+    expect(censusStarter().map(q => [q.name, q.type, q.required])).toEqual([['seen', 'boolean', true], ['other_brand', 'text', false], ['model', 'text', false]])
   })
 })
