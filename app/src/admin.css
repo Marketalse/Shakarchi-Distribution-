@@ -941,3 +941,10 @@ button.admin-notification{background:none;border:0;padding:0;cursor:pointer;font
 .admin-awaiting-head { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; }
 .admin-awaiting-head span:last-child { margin-left:auto; font-weight:600; }
 .admin-awaiting li>button { justify-self:start; }
+
+/* Price history under the product edit form (migration 025) */
+.price-history{margin-top:1rem;padding:.75rem 1rem;border:1px solid #d9d9e3;border-radius:8px;background:#fafafd}
+.price-history h3{margin:0 0 .5rem;font-size:1rem}
+.price-history ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.price-history li{display:block;line-height:1.35;overflow-wrap:anywhere}
+.price-history li .muted{display:block}
