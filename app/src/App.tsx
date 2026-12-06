@@ -3,6 +3,7 @@ import { supabase } from './lib/supabase'
 import { useOwnerAccess } from './lib/useOwnerAccess'
 import { useSession } from './lib/useSession'
 import { useSync } from './lib/useSync'
+import { useAppUpdate } from './lib/app-update'
 import { Login } from './screens/Login'
 import { Outlets } from './screens/Outlets'
 import { NewOutlet } from './screens/NewOutlet'
@@ -27,6 +28,7 @@ export default function App() {
   const access = useOwnerAccess(repId)
   const sync = useSync(access.allowed ? repId : undefined)
   const { pathname } = useLocation()
+  const updateReady = useAppUpdate()
   const title = pathname === '/reports' ? 'Reports' : pathname === '/dashboard' ? 'Overview'
     : pathname === '/orders' ? 'Orders'
     : pathname === '/me' ? 'User'
@@ -56,6 +58,7 @@ export default function App() {
           {sync.busy ? 'Syncing…' : !sync.online ? 'Offline' : sync.pending ? sync.pending + ' pending' : 'Sync'}
         </button>}
       </header>}
+      {updateReady && <p role="status" className="update-banner">A new version is ready. <button onClick={() => location.reload()}>Refresh</button></p>}
       {access.allowed && (!sync.online || Boolean(sync.error)) && <p role="status" className="muted">Saved data is available on this device; balances may be from the last sync. Submitted work uploads automatically when connected.</p>}
       {access.allowed && sync.error && <p className="error" role="alert">Sync paused: {oneOfEach(sync.error)}. Pending records are retained.</p>}
       {session === undefined && !offlineOwnerId ? <main><p role="status">Loading your workspace…</p></main>
