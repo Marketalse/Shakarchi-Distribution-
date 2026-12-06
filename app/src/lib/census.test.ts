@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { censusDrafts, censusVersion, cleanTyped, matchBrand } from './census'
+import { censusDrafts, censusKey, censusVersion, cleanTyped, matchBrand, savedCensusKeys } from './census'
 import type { CaptureSession, SurveyVersion } from './capture-store'
 
 const q = (id: string, type: string, required: boolean) => ({ id, label: id, type, required })
@@ -44,5 +44,17 @@ describe('typed names', () => {
   it('cleans and matches known brands ignoring case', () => {
     expect(cleanTyped(['  a   b ', 'A B', '', 'c'])).toEqual(['a b', 'c'])
     expect(matchBrand('geek  bar', [{ id: 'b1', name: 'Geek Bar', is_own: false, active: true }])?.id).toBe('b1')
+  })
+})
+
+describe('several rounds in one visit', () => {
+  it('does not save a brand and model twice, and a later model for the same brand is still saved', () => {
+    const first = censusDrafts(session, census(1), ids, { brands: [{ brandId: 'b1', models: ['PULSE'] }], typed: [], none: false })
+    const saved = savedCensusKeys(first.map(r => ({ ...r.draft, answers: r.answers, status: 'synced' as const })), census(1), ids)
+    expect([...saved]).toEqual([censusKey('b1', '', 'PULSE')])
+    const second = censusDrafts(session, census(1), ids, { brands: [{ brandId: 'b1', models: ['PULSE', 'PULSE X'] }], typed: [], none: false }, saved)
+    expect(second.map(r => r.answers)).toEqual([{ seen: true, model: 'PULSE X' }])
+    expect(() => censusDrafts(session, census(1), ids, { brands: [{ brandId: 'b1', models: ['PULSE'] }], typed: [], none: false }, saved)).toThrow(/Nothing new/)
+    expect(() => censusDrafts(session, census(1), ids, { brands: [{ brandId: 'b1', models: [] }], typed: [], none: false }, saved)).toThrow(/Nothing new/)
   })
 })

@@ -44,8 +44,20 @@ export function matchBrand(name: string, brands: SurveyBrand[]): SurveyBrand | u
   return brands.find(b => b.name.trim().toLowerCase() === key)
 }
 
+/** Key of one census row: brand id (or the typed brand name) and model, lower case. A brand-only row has an empty model. */
+export const censusKey = (brandId: string, typedName: string, model: string) => (brandId || 'typed:' + typedName.trim().toLowerCase()) + '|' + model.trim().toLowerCase()
+/** Keys of census answers already saved in this visit (queued or synced), read from the drafts. */
+export function savedCensusKeys(drafts: CaptureDraft[], version: SurveyVersion, ids: CensusIds): Set<string> {
+  const keys = new Set<string>()
+  for (const d of drafts) {
+    if (d.version_id !== version.id || !['queued', 'synced'].includes(d.status) || d.answers?.[ids.seen] !== true) continue
+    keys.add(censusKey(d.brand_id, String(d.answers?.[ids.other ?? ''] ?? ''), String(d.answers?.[ids.model ?? ''] ?? '')))
+  }
+  return keys
+}
+
 /** Drafts ready to queue: one per brand and model seen. A brand with no model gets one brand-only answer. A typed brand has no brand id and its name in `other_brand`. Or one "none seen" answer. */
-export function censusDrafts(session: CaptureSession, version: SurveyVersion, ids: CensusIds, pick: CensusPick) {
+export function censusDrafts(session: CaptureSession, version: SurveyVersion, ids: CensusIds, pick: CensusPick, saved: Set<string> = new Set()) {
   const make = (brandId: string, answers: TypedAnswers) => ({
     draft: { ...newSurveyDraft(session), version_id: version.id, brand_id: brandId, contract: 2 as const } satisfies CaptureDraft, answers,
   })
@@ -55,15 +67,17 @@ export function censusDrafts(session: CaptureSession, version: SurveyVersion, id
   if (typed.length && !ids.other) throw Error('The Brand census survey has no "other_brand" question, so typed brands cannot be saved.')
   if (anyModel && !ids.model) throw Error('The Brand census survey has no "model" question, so models cannot be saved.')
   const rows: ReturnType<typeof make>[] = []
+  const fresh = (brandId: string, name: string, model: string) => !saved.has(censusKey(brandId, name, model))
+  const anySaved = (brandId: string, name: string) => [...saved].some(k => k.startsWith(censusKey(brandId, name, '')))
   for (const b of pick.brands) {
     const models = cleanTyped(b.models)
-    if (!models.length) rows.push(make(b.brandId, { [ids.seen]: true }))
-    for (const m of models) rows.push(make(b.brandId, { [ids.seen]: true, [ids.model!]: m }))
+    if (!models.length && !anySaved(b.brandId, '')) rows.push(make(b.brandId, { [ids.seen]: true }))
+    for (const m of models) if (fresh(b.brandId, '', m)) rows.push(make(b.brandId, { [ids.seen]: true, [ids.model!]: m }))
   }
   for (const t of typed) {
-    if (!t.models.length) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name }))
-    for (const m of t.models) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name, [ids.model!]: m }))
+    if (!t.models.length && !anySaved('', t.name)) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name }))
+    for (const m of t.models) if (fresh('', t.name, m)) rows.push(make('', { [ids.seen]: true, [ids.other!]: t.name, [ids.model!]: m }))
   }
-  if (!rows.length) throw Error('Tick at least one brand, type one, or choose "No competitor brands here".')
+  if (!rows.length) throw Error(saved.size ? 'Nothing new to save. Tick another brand or model.' : 'Tick at least one brand, type one, or choose "No competitor brands here".')
   return rows
 }

@@ -18,7 +18,7 @@ import { answersFromSurvey, rawFromSurvey, surveyDataFromRaw } from '../lib/surv
 import { shelfVersion } from '../lib/shelf-check'
 import { ShelfCheck } from './ShelfCheck'
 import { BrandCensus } from './BrandCensus'
-import { censusVersion } from '../lib/census'
+import { censusVersion, savedCensusKeys } from '../lib/census'
 
 /** The survey renderer is a large library, so it loads only when a Survey Build Lab survey is opened. */
 const SurveyFill = lazy(() => import('./SurveyFill'))
@@ -203,7 +203,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     {!reference && <p>Connect and Sync once to save published forms for offline use. Your survey templates have not been created for you.</p>}
     {reference && !reference.versions.length && <p>No published survey yet. Your templates can be added in owner tools when ready.</p>}
     {draft && reference && !session?.finish_requested && <>
-      {census && session ? <BrandCensus reference={reference} session={session} already={saved.filter(d=>d.version_id===censusVersion(reference.versions)?.version.id && d.brand_id && ['queued','synced'].includes(d.status)).map(d=>d.brand_id)} onCancel={()=>setCensus(false)} onSaved={count=>void censusSaved(count)} />
+      {census && session ? <BrandCensus reference={reference} session={session} saved={(()=>{const f=censusVersion(reference.versions);return f?savedCensusKeys(saved,f.version,f.ids):new Set<string>()})()} onCancel={()=>setCensus(false)} onSaved={count=>void censusSaved(count)} />
       : shelf && session ? <ShelfCheck reference={reference} session={session} onCancel={()=>setShelf(false)} onSaved={count=>void shelfSaved(count)} />
       : !version && reference.versions.length>0 ? <section className="survey-type-menu" aria-labelledby="survey-type-title">
         <h3 id="survey-type-title">Choose a survey type</h3>
