@@ -513,7 +513,9 @@ function Catalog() {
     setSwitching(p.id); setSwitchError('');
     try {
       if (!supabase) throw Error('Database connection unavailable.');
-      await soloApi(supabase).updateProduct(operation(activeSwitchRequest(p, !p.active)));
+      const reason = window.prompt('Reason for turning ' + (p.flavour || p.product_line) + (p.active ? ' off' : ' on') + '?')?.trim();
+      if (!reason || reason.length < 3) { setSwitching(''); return; }
+      await soloApi(supabase).updateProduct(operation({ ...activeSwitchRequest(p, !p.active), reason }));
       refresh();
     } catch (e) { setSwitchError((p.flavour || p.product_line) + ': ' + fail(e)); }
     finally { setSwitching(''); }

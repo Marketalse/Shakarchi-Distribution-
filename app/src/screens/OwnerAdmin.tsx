@@ -13,6 +13,25 @@ import { formatUsd, localToUsd } from '../lib/money'
 import { parseImportRows } from '../lib/import-rows'
 import { collectionReasonProblem, operation, soloApi, type CollectionRequest, type Operation } from '../lib/solo-api'
 
+type PriceChange = { id: string; field: string; old_value: string | null; new_value: string | null; reason: string | null; changed_at: string }
+const fieldName: Record<string, string> = { selling_price: 'Selling price', cost_price: 'Cost price', active: 'Active' }
+function PriceHistory({ productId, revision }: { productId: string; revision: number }) {
+  const [rows, setRows] = useState<PriceChange[] | undefined>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!supabase) return
+    let live = true
+    supabase.from('product_price_history').select('id,field,old_value,new_value,reason,changed_at').eq('product_id', productId).order('changed_at', { ascending: false }).limit(50)
+      .then(({ data, error }) => { if (!live) return; setFailed(Boolean(error)); setRows((data as PriceChange[] | null) ?? []) })
+    return () => { live = false }
+  }, [productId, revision])
+  return <section className="price-history" aria-label="Price history">
+    <h3>Price history</h3>
+    {failed ? <p className="muted">History unavailable.</p> : !rows ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">No changes recorded yet.</p>
+      : <ul>{rows.map(r => <li key={r.id}><strong>{fieldName[r.field] ?? r.field}</strong>: {format(r.old_value)} → {format(r.new_value)}<span className="muted"> · {new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baghdad', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(r.changed_at))} · {r.reason || 'No reason entered'}</span></li>)}</ul>}
+  </section>
+}
+
 type Row = Record<string, unknown> & { id?: string; order_id?: string }
 const format = (value: unknown) => String(value ?? '—')
 const text = (values: FormData, name: string) => String(values.get(name) ?? '').trim()
@@ -205,7 +224,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
           const brand = records('survey_brands').find(row => row.id === product.brand_id)
           if (!brand) throw Error('Select a brand.')
           if (editProduct) {
-            await perform('Product update', { ...product, id: editProduct.id, currency: 'USD' },
+            await perform('Product update', { ...product, id: editProduct.id, currency: 'USD', reason: get('reason') },
               command => api.updateProduct(command as Parameters<typeof api.updateProduct>[0]))
           } else {
             const saved=await perform('Product', { currency: 'USD', kind: 'products', rows: [product] },
@@ -359,8 +378,10 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
         <label>Original carton item count · reference<input name="units_per_carton" type="number" min="1" step="1" defaultValue={String(editProduct?.units_per_carton ?? '')} /></label>
         <label>Cost per item · USD<input name="cost_price" type="number" min="0" step="0.01" disabled={!productBrand?.is_own} defaultValue={String(editProduct?.cost_price ?? '')} /></label>
         <label>Activation<select name="active" defaultValue={String(editProduct?.active ?? true)}><option value="true">Active</option><option value="false">Inactive</option></select></label>
+        {editProduct && <label>Reason for this change<input name="reason" required minLength={3} placeholder="For example: Dec 2026 pricing policy" /></label>}
         {submitButton}
       </form>
+      {editProduct && <PriceHistory productId={String(editProduct.id)} revision={revision} />}
     </>}
     {tab === 'Brands' && <>
       <ul>{records('survey_brands').map(row => <li key={row.id}>{format(row.name)} · {row.is_own ? 'Our catalog' : 'Competitor'} · {row.active ? 'Active' : 'Inactive'}
