@@ -363,3 +363,8 @@
 /* New version banner */
 .update-banner{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.5rem 1rem;padding:.5rem .75rem;border-radius:8px;background:#132238;color:#fff}
 .update-banner button{min-height:44px;padding:.5rem 1rem;border-radius:8px;font:inherit}
+
+/* Share location: one direct button, no pop-up menu */
+.mobile-shell .share-location { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.mobile-shell .share-location-button { display:flex; gap:8px; align-items:center; justify-content:center; background:var(--ink); color:#fff; border:0; border-radius:24px; min-height:44px; padding:10px 16px; font:inherit; cursor:pointer; }
+.mobile-shell .share-location.compact-map .share-location-button { background:transparent; padding:8px; min-width:44px; }
