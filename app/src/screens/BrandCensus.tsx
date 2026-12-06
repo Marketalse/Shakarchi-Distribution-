@@ -26,6 +26,7 @@ export function BrandCensus({ reference, session, saved, onSaved, onCancel }: Pr
   const [models, setModels] = useState<Record<string, string[]>>({})
   const [typed, setTyped] = useState<{ name: string; models: string[] }[]>([])
   const [typing, setTyping] = useState('')
+  const [typingModel, setTypingModel] = useState('')
   const [modelTyping, setModelTyping] = useState<Record<string, string>>({})
   const [modelFilter, setModelFilter] = useState<Record<string, string>>({})
   const [none, setNone] = useState(false)
@@ -39,11 +40,17 @@ export function BrandCensus({ reference, session, saved, onSaved, onCancel }: Pr
   const toggle = (id: string) => { setError(''); setNone(false); setTicked(t => t.includes(id) ? t.filter(x => x !== id) : [...t, id]) }
   const toggleModel = (key: string, name: string) => setModels(m => ({ ...m, [key]: (m[key] ?? []).includes(name) ? m[key].filter(x => x !== name) : [...(m[key] ?? []), name] }))
   function addBrand() {
-    const name = cleanTyped([typing])[0]
+    const name = cleanTyped([typing])[0], model = cleanTyped([typingModel])[0]
     if (!name) return
     const known = matchBrand(name, brands)
-    if (known) { if (!ticked.includes(known.id)) toggle(known.id); setTyping(''); return }
-    setNone(false); setError(''); setTyped(t => t.some(x => x.name.toLowerCase() === name.toLowerCase()) ? t : [...t, { name, models: [] }]); setTyping('')
+    if (known) {
+      if (!ticked.includes(known.id)) toggle(known.id)
+      if (model) setModels(m => ({ ...m, [known.id]: cleanTyped([...(m[known.id] ?? []), model]) }))
+    } else {
+      setNone(false); setError('')
+      setTyped(t => t.some(x => x.name.toLowerCase() === name.toLowerCase()) ? t.map(x => x.name.toLowerCase() === name.toLowerCase() && model ? { ...x, models: cleanTyped([...x.models, model]) } : x) : [...t, { name, models: model ? [model] : [] }])
+    }
+    setTyping(''); setTypingModel('')
   }
   function addModel(key: string) {
     const name = cleanTyped([modelTyping[key] ?? ''])[0]
@@ -67,11 +74,11 @@ export function BrandCensus({ reference, session, saved, onSaved, onCancel }: Pr
     const f = (modelFilter[key] ?? '').trim().toLowerCase()
     const list = f ? all.filter(n => n.toLowerCase().includes(f)) : all
     return <div className="shelf-model on census-models">
-      <strong>Models seen (optional)</strong>
+      <strong>Tick the models you see ({chosen.length} ticked)</strong>
       {all.length > 8 && <label>Find a model<input value={modelFilter[key] ?? ''} onChange={e => setModelFilter(m => ({ ...m, [key]: e.target.value }))} placeholder="Type to search" /></label>}
-      <div className="shelf-chips">{list.map(n => {
+      <div className="census-list" role="group" aria-label="Models seen">{list.map(n => {
         const done = saved.has(censusKey(brandId, typedName, n))
-        return <button type="button" key={n} className="shelf-chip" aria-pressed={done || chosen.includes(n)} disabled={done || busy} onClick={() => toggleModel(key, n)}>{n}</button>
+        return <label key={n} className={'census-row' + (done || chosen.includes(n) ? ' on' : '')}><input type="checkbox" checked={done || chosen.includes(n)} disabled={done || busy} onChange={() => toggleModel(key, n)} /><span>{n}{done ? ' (saved)' : ''}</span></label>
       })}</div>
       {!list.length && <p className="muted">No model matches. Type it below.</p>}
       <label>Model not in the list<input value={modelTyping[key] ?? ''} onChange={e => setModelTyping(m => ({ ...m, [key]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addModel(key) } }} placeholder="Model name" maxLength={60} /></label>
@@ -90,8 +97,9 @@ export function BrandCensus({ reference, session, saved, onSaved, onCancel }: Pr
         return <button type="button" key={b.id} className="shelf-chip" disabled={busy} aria-pressed={ticked.includes(b.id)} onClick={() => toggle(b.id)}>{b.name}{before && !ticked.includes(b.id) ? ' ✓' : ''}</button>
       })}</div>
       {!shown.length && <p className="muted">No brand matches. Type it below to add it.</p>}
-      <label>Other brand (not in the list)<input value={typing} onChange={e => setTyping(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addBrand() } }} placeholder="Brand name" maxLength={60} /></label>
-      <button type="button" className="shelf-chip" disabled={!typing.trim() || busy} onClick={addBrand}>Add this brand</button>
+      <label>Brand not in the list<input value={typing} onChange={e => setTyping(e.target.value)} placeholder="Brand name" maxLength={60} /></label>
+      <label>Its model (optional)<input value={typingModel} onChange={e => setTypingModel(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addBrand() } }} placeholder="Model name" maxLength={60} /></label>
+      <button type="button" className="shelf-chip" disabled={!typing.trim() || busy} onClick={addBrand}>Add this brand and model</button>
       {ticked.map(id => {
         const brand = brands.find(b => b.id === id)
         return brand && <details key={id} className="shelf-model on" open={!(models[id] ?? []).length}><summary><strong>{brand.name}</strong><span>{(models[id] ?? []).length ? `${models[id].length} models` : 'brand only'}</span></summary>{modelBox(id, id, '', shelfModels(products, id).map(m => m.name), models[id] ?? [])}</details>
