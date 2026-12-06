@@ -5,7 +5,7 @@ import { contactCard, whatsappLink } from '../lib/whatsapp'
 /** Open the customer in WhatsApp or share their contact card: the number is typed once, in the app. */
 export function ContactActions({ name, phone, shop }: { name?: string; phone?: string; shop: string }) {
   const [msg, setMsg] = useState('')
-  const link = whatsappLink(phone, `Hello ${name || ''}, thank you for your time today.`.replace('  ', ' '))
+  const link = whatsappLink(phone, `Hi${name ? ' ' + name : ''}`)
   const card = contactCard(shop + (name ? ' - ' + name : ''), phone)
   if (!link || !card) return null
   async function share() {

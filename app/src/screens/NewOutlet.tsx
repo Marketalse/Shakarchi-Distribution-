@@ -10,6 +10,8 @@ import { useServiceAreas } from '../lib/useServiceAreas'
 import { areaChoices } from '../lib/service-areas'
 import { PHONE_LENGTH, PHONE_PLACEHOLDER, cleanPhone, phoneProblem } from '../lib/phone'
 import type { Relationship } from '../lib/types'
+import { AreaInput } from './AreaInput'
+import { MOSUL_AREAS } from '../lib/mosul-areas'
 import { en as t } from '../i18n/en'
 
 export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; onSaved: () => void; adminMode?:boolean }) {
@@ -38,6 +40,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     setExisting(null)
     const phoneError = phoneProblem(f.owner_phone) ?? phoneProblem(f.staff_phone)
     if (phoneError) return setError(phoneError)
+    if (!MOSUL_AREAS.includes(f.area)) return setError('Pick the area from the list.')
     if (!pos) return setError('Capture the store location before saving.')
     const match = await findExistingClient(
       db,
@@ -73,7 +76,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
         <label>Service area
           <select required value={f.province} onChange={set('province')}><option value="">Choose area</option>{areaChoices(areas).map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select>
         </label>
-        <label>{t.form.area}<input required value={f.area} onChange={set('area')} /></label>
+        <label>{t.form.area}<AreaInput value={f.area} onChange={v => setF({ ...f, area: v })} /></label>
         <label>{t.form.owner}<input value={f.owner_name} onChange={set('owner_name')} /></label>
         <label>{t.form.ownerPhone}<input type="tel" inputMode="numeric" autoComplete="off" maxLength={PHONE_LENGTH} placeholder={PHONE_PLACEHOLDER} value={f.owner_phone} onChange={(e) => setF({ ...f, owner_phone: cleanPhone(e.target.value) })} /></label>
         <button type="button" className="link optional-contact" aria-expanded={optionalContact} aria-controls="new-staff-contact" onClick={() => setOptionalContact(value => !value)}>{optionalContact ? 'Hide optional contact' : '+ Optional contact'}</button>
