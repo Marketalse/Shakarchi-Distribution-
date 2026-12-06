@@ -7,9 +7,10 @@ export function googleMapsNavigation(lat: number, lng: number): string | null {
   return 'https://www.google.com/maps/dir/?' + query.toString()
 }
 
-/** Text for sharing a store: name, address, a Google Maps link and the plain coordinates. Null without a valid location. */
+/** Text for sharing a store: name, address, a Google Maps link, a Waze link and the plain coordinates. Null without a valid location. */
 export function locationShareText(name: string, address: string | undefined, lat: number, lng: number): string | null {
   if (!validDestination(lat,lng)) return null
   const link = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: `${lat},${lng}` }).toString()
-  return [name.trim(), address?.trim(), link, `${lat}, ${lng}`].filter(Boolean).join('\n')
+  const waze = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`
+  return [name.trim(), address?.trim(), 'Google Maps: ' + link, 'Waze: ' + waze, `${lat}, ${lng}`].filter(Boolean).join('\n')
 }
