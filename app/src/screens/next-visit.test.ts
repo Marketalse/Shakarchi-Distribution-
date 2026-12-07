@@ -68,7 +68,7 @@ it('shows visits to make, filters clients needing follow-up, and completes one w
   await db.local_meta.put({ key: 'field-table:me:visit_reminders', value: JSON.stringify({ rows: [{ outlet_id: '1', status: 'open', due_date: '2020-01-01' }] }) })
   await render(h(Outlets, { version: 0 }))
   expect(host.querySelector('.visits-due')!.textContent).toContain('Due Shop')
-  await press('Needs follow-up')
+  await press('Follow up')
   expect([...host.querySelectorAll('.list li strong')].map(e => e.textContent)).toEqual(['Due Shop'])
   await press('Done')
   expect(host.querySelector('.visits-due')).toBeNull()

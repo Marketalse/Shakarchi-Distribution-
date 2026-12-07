@@ -61,7 +61,7 @@ export function Outlets({ version }: { version: number }) {
       {!creatingOrder && !startingSurvey && <VisitsDue visits={outlets.filter((o) => reminders.has(o.id)).map((o) => ({ outletId: o.id, name: o.retail_name, due: reminders.get(o.id)! }))} onClose={(id, action) => void closeReminder(id, action)} />}
       <label className="mobile-search"><MobileIcon name="search" size={21} /><input type="search" placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t.search} /></label>
       <div className="period-toggle client-filter" role="group" aria-label="Filter clients">
-        {([['all', 'All'], ['recent', `Recent · ${RECENT_DAYS} days`], ...(CLIENT_FOLLOWUP ? [['followup', 'Needs follow-up'] as const] : [])] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>{label}</button>)}
+        {([['all', 'All'], ['recent', `${RECENT_DAYS} Day`], ...(CLIENT_FOLLOWUP ? [['followup', 'Follow up'] as const] : [])] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>{label}</button>)}
       </div>
       <p className="client-count">{shown.length} {shown.length === 1 ? 'client' : 'clients'}</p>
       {outlets.length === 0 ? (

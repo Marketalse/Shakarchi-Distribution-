@@ -23,7 +23,7 @@ it('opens recent-first, and the Recent filter works together with search', async
   await act(async () => { createRoot(host).render(h(MemoryRouter, null, h(Outlets, { version: 0 }))) })
   await act(() => new Promise(done => setTimeout(done, 50)))
   expect(names()).toEqual(['Ccc Visited', 'Bbb New', 'Aaa Old'])
-  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent!.startsWith('Recent'))!.click())
+  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent!.startsWith('30 Day'))!.click())
   expect(names()).toEqual(['Ccc Visited', 'Bbb New'])
   const search = host.querySelector('input')!
   await act(async () => {
