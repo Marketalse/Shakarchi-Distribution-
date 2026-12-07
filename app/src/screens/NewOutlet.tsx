@@ -5,7 +5,8 @@ import { createOutlet } from '../lib/outlet'
 import { getPosition, type Position } from '../lib/geo'
 import { findExistingClient } from '../lib/duplicate-check'
 import { supabase } from '../lib/supabase'
-import { DUPLICATE_RADIUS_M, OUTLET_TYPES } from '../lib/config'
+import { CLIENT_FOLLOWUP, DUPLICATE_RADIUS_M, OUTLET_TYPES } from '../lib/config'
+import { instagramHandle } from '../lib/follow-up'
 import { useServiceAreas } from '../lib/useServiceAreas'
 import { areaChoices } from '../lib/service-areas'
 import { PHONE_LENGTH, PHONE_PLACEHOLDER, cleanPhone, phoneProblem } from '../lib/phone'
@@ -19,7 +20,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
   const {areas}=useServiceAreas()
   const [f, setF] = useState({
     retail_name: '', owner_name: '', owner_phone: '', shop_phone: '', staff_name: '', staff_phone: '',
-    province: '', area: '', address: '', outlet_type: '',
+    province: '', area: '', address: '', outlet_type: '', instagram: '',
     relationship: 'prospect' as Relationship,
   })
   const [optionalContact, setOptionalContact] = useState(false)
@@ -42,6 +43,8 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     if (phoneError) return setError(phoneError)
     if (!MOSUL_AREAS.includes(f.area)) return setError('Pick the area from the list.')
     if (!pos) return setError('Capture the store location before saving.')
+    let instagram = ''
+    try { instagram = instagramHandle(f.instagram) } catch (e) { return setError((e as Error).message) }
     const match = await findExistingClient(
       db,
       supabase,
@@ -50,8 +53,9 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     )
     if (match) return setExisting({ id: match.id, name: match.retail_name })
     try {
+      const { instagram: _typed, ...typed } = f
       const outlet = await createOutlet(db, {
-        ...f,
+        ...typed, ...(instagram ? { instagram } : {}),
         owner_name: f.owner_name || undefined, owner_phone: f.owner_phone || undefined,
         shop_phone: f.shop_phone || undefined, staff_name: f.staff_name || undefined,
         staff_phone: f.staff_phone || undefined, address: f.address || undefined,
@@ -85,6 +89,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
           <label>Staff phone<input type="tel" inputMode="numeric" autoComplete="off" maxLength={PHONE_LENGTH} placeholder={PHONE_PLACEHOLDER} value={f.staff_phone} onChange={(e) => setF({ ...f, staff_phone: cleanPhone(e.target.value) })} /></label>
         </div>}
         <label>{t.form.address}<input value={f.address} onChange={set('address')} /></label>
+        {CLIENT_FOLLOWUP && <label>Instagram (optional)<input autoComplete="off" autoCapitalize="none" placeholder="@shopname or instagram.com/shopname" value={f.instagram} onChange={set('instagram')} /></label>}
         <div>
           <span className="label">{t.form.gps}</span>
           <button type="button" className="wide" onClick={() => void locate()} disabled={gpsBusy}>

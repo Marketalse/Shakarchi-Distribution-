@@ -1,5 +1,5 @@
 -- Check script for migration 026. Run AFTER applying 026. Everything is rolled back.
--- Result: NOTICE "ALL 7 CHECKS PASSED", or an error naming the failing check.
+-- Result: NOTICE "ALL 8 CHECKS PASSED", or an error naming the failing check.
 begin;
 do $$
 declare owner uuid; shop public.outlets; d date := current_date + 3;
@@ -36,7 +36,9 @@ begin
   -- 7 the app can read reminders but not write the table directly
   if has_table_privilege('authenticated','public.visit_reminders','insert,update,delete')
     or has_table_privilege('anon','public.visit_reminders','select') then raise exception 'CHECK 7 failed: table too open'; end if;
-  raise notice 'ALL 7 CHECKS PASSED';
+  -- 8 a new client can be uploaded with an Instagram name
+  if not has_column_privilege('authenticated','public.outlets','instagram','insert') then raise exception 'CHECK 8 failed: new client cannot save Instagram'; end if;
+  raise notice 'ALL 8 CHECKS PASSED';
 end
 $$;
 rollback;

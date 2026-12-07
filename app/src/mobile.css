@@ -369,3 +369,21 @@
 .mobile-shell .share-location { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
 .mobile-shell .share-location-button { display:flex; gap:8px; align-items:center; justify-content:center; background:var(--ink); color:#fff; border:0; border-radius:24px; min-height:44px; padding:10px 16px; font:inherit; cursor:pointer; }
 .mobile-shell .share-location.compact-map .share-location-button { background:transparent; padding:8px; min-width:44px; }
+
+/* Next-visit reminders and Instagram link */
+.mobile-shell .client-filter button { white-space:nowrap; }
+.mobile-shell .visits-due { margin:10px 0; padding:14px; }
+.mobile-shell .visits-due h2 { font-size:15px; margin:0 0 6px; }
+.mobile-shell .visits-due ul { list-style:none; margin:0; padding:0; max-height:40vh; overflow-y:auto; }
+.mobile-shell .visits-due li { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid #e6eaf0; }
+.mobile-shell .visits-due li a { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; overflow-wrap:anywhere; }
+.mobile-shell .visits-due li button { min-height:40px; padding:8px 12px; border-radius:12px; font-size:12px; }
+.mobile-shell .visit-badge { align-self:flex-start; display:inline-block; padding:2px 8px; border-radius:10px; background:#E8EEF8; color:var(--ink); font-size:11px; }
+.mobile-shell .visit-badge.due { background:#FDE8D2; color:#8a4300; }
+.mobile-shell .next-visit label { display:block; margin:10px 0 6px; }
+.mobile-shell .next-visit input[type=date] { width:100%; }
+.mobile-shell .next-visit>button { width:100%; min-height:44px; margin-top:8px; }
+.mobile-shell .next-visit button[aria-pressed=true] { background:var(--ink); color:white; }
+.mobile-shell .next-visit .next-visit-choices { display:flex; gap:8px; }
+.mobile-shell .next-visit .next-visit-choices button { flex:1; }
+.mobile-shell .instagram-link { display:inline-block; padding:4px 0; font-size:13px; overflow-wrap:anywhere; }
