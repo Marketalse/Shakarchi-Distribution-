@@ -1,3 +1,5 @@
+import { CLIENT_FOLLOWUP } from '../lib/config'
+import { instagramHandle } from '../lib/follow-up'
 import {toEnglishDigits} from '../lib/digits'
 import { AreaInput } from './AreaInput'
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
@@ -34,6 +36,8 @@ export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Out
     const values = new FormData(event.currentTarget)
     const fields = Object.fromEntries([...values.entries()].map(([key, value]) => [key, String(value).trim() || null]))
     for (const key of ['owner_phone', 'shop_phone', 'staff_phone']) if (fields[key]) fields[key] = toEnglishDigits(fields[key]!)
+    if (CLIENT_FOLLOWUP) try { fields.instagram = instagramHandle(fields.instagram ?? '') || null }
+    catch (failure) { setNotice(''); setError((failure as Error).message); return }
     setBusy(true); setError(''); setNotice('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -58,6 +62,7 @@ export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Out
         ? <label key={key}>Outlet type<select name="outlet_type" defaultValue={retail.outlet_type ?? ''} required><option value="" disabled>Choose outlet type</option>{[...OUTLET_TYPES, ...(retail.outlet_type && !(OUTLET_TYPES as readonly string[]).includes(retail.outlet_type) ? [retail.outlet_type] : [])].map(x => <option key={x}>{x}</option>)}</select></label>
         : key === 'area' ? <label key={key}>Area<AreaInput name="area" defaultValue={retail.area ?? ''} /></label>
         : <label key={key}>{key.replaceAll('_', ' ').replace(/^./,letter=>letter.toUpperCase())}<input name={key} defaultValue={key === 'owner_phone' ? toEnglishDigits(retail.owner_phone ?? '') : retail[key] ?? ''} required={['retail_name', 'province', 'area', 'outlet_type'].includes(key)} /></label>)}
+    {CLIENT_FOLLOWUP&&<label>Instagram (optional)<input name="instagram" autoComplete="off" autoCapitalize="none" placeholder="@shopname or instagram.com/shopname" defaultValue={retail.instagram ? '@' + retail.instagram : ''} /></label>}
     <label>Service area<select name="province" defaultValue={retail.province} required>{areaChoices(areas,retail.province).map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
     <button type="button" className="link optional-contact" aria-expanded={optionalContact} aria-controls="edit-staff-contact" onClick={() => setOptionalContact(value => !value)}>{optionalContact ? 'Hide optional contact' : '+ Optional contact'}</button>
     <div id="edit-staff-contact" className="form" hidden={!optionalContact}>
@@ -69,7 +74,7 @@ export function ClientEdit({ retail, onSaved, hideHeading=false }: { retail: Out
   </form>
 }
 
-export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }: { outletId: string; ownerId: string; onChanged: () => void; onSyncRequested: () => Promise<void> }) {
+export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested, onFinished }: { outletId: string; ownerId: string; onChanged: () => void; onSyncRequested: () => Promise<void>; onFinished?: (sessionId: string) => void }) {
   const [reference,setReference]=useState<CaptureReference>()
   const [session,setSession]=useState<CaptureSession>()
   const [draft,setDraft]=useState<CaptureDraft>()
@@ -155,7 +160,7 @@ export function DynamicSurvey({ outletId, ownerId, onChanged, onSyncRequested }:
     try{
       await writes.current;await requestCaptureFinish(db,ownerId,session.id)
       setNotice('Visit finish saved. It will sync after its surveys.')
-      setSession({...session,finish_requested:true});onChanged()
+      setSession({...session,finish_requested:true});onChanged();onFinished?.(session.id)
       if(navigator.onLine && supabase){await onSyncRequested();const finished=await db.capture_sessions.get(session.id);if(finished?.finished_at)setNotice('Visit finished.')}
     }catch(failure){setError(String((failure as Error).message))}
     finally{busyRef.current=false;setBusy(false)}

@@ -3,7 +3,10 @@ import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {CartDispatchNoteButton} from './DispatchNoteButton'
 import {CreateOrderInvoice,AwaitingInvoices} from './OrderInvoice'
-import {ORDER_SPLIT} from '../lib/config'
+import {ORDER_SPLIT,CLIENT_FOLLOWUP} from '../lib/config'
+import {instagramLink} from '../lib/follow-up'
+import {afterVisitFinished,type FollowUp} from '../lib/visit-reminders'
+import {NextVisitCard} from './NextVisit'
 import {clientDebt} from '../lib/invoice-display'
 import {catalogMode} from '../lib/catalog-display'
 import {ProductImage} from './ProductImage'
@@ -104,6 +107,13 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
   const [visitRefresh, setVisitRefresh] = useState(0)
   const [staleSince, setStaleSince] = useState('')
   const [staleOk, setStaleOk] = useState('')
+  const [followUp, setFollowUp] = useState<FollowUp>()
+  const [followUpError, setFollowUpError] = useState('')
+  const checkFollowUp = async (sessionId: string) => {
+    if (!CLIENT_FOLLOWUP) return
+    try { setFollowUpError(''); setFollowUp(await afterVisitFinished(db,ownerId,sessionId)) }
+    catch (failure) { setFollowUpError('Visit finished, but the next-visit reminder could not be saved. ' + message(failure)) }
+  }
   useEffect(() => {
     if (!outletId || ['Summary','Profile','Survey forms','Payments'].includes(tab) || !supabase) return
     let active = true
@@ -122,6 +132,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       const pending=await db.local_meta.get(`order-pending:${ownerId}:${outletId}`)
       if(draft && !pending && Object.values(JSON.parse(draft.value).lines??{}).some(q=>Number(q)>0))throw Error('Submit or remove the saved order draft before finishing this visit.')
       await requestCaptureFinish(db,ownerId,visitId)
+      await checkFollowUp(visitId)
       if(navigator.onLine)void onSyncRequested()
       setVisitId(''); setTab('Summary'); setRevision(value => value + 1)
     } catch (failure) { setVisitError(message(failure)) }
@@ -139,7 +150,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
   return (
     <main className={tab === 'Order' ? 'retail-detail order-detail' : 'retail-detail'}>
       <div className="detail-heading"><BackButton label={backLabel} onClick={goBack} /></div>
-      <section className="card client-heading" hidden={tab === 'Order'}><span className="client-avatar"><MobileIcon name="shop" /></span><div><h1>{retail.retail_name}</h1><p className="muted">{retail.area}</p></div><StoreNavigation retail={retail} disclosure /></section>
+      <section className="card client-heading" hidden={tab === 'Order'}><span className="client-avatar"><MobileIcon name="shop" /></span><div><h1>{retail.retail_name}</h1><p className="muted">{retail.area}</p>{retail.instagram && <a className="instagram-link" href={instagramLink(retail.instagram)} target="_blank" rel="noreferrer">Instagram @{retail.instagram}</a>}</div><StoreNavigation retail={retail} disclosure /></section>
       {['Summary','Payments'].includes(tab) && <button type="button" className="primary wide" onClick={() => setTab('Order')}>New order</button>}
       <nav className="retail-action-nav" aria-label="Client workspace">
         {[
@@ -151,9 +162,11 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
         </button>)}
       </nav>
       {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p>{ORDER_SPLIT?<CreateOrderInvoice soloOrderId={confirmation.id} onCreated={()=>setRevision(n=>n+1)}/>:<InvoicePdfActions invoiceId={confirmation.id}/>}</section>}
+      {followUp?.outletId===outletId&&<NextVisitCard followUp={followUp} owner={ownerId} onClose={()=>setFollowUp(undefined)}/>}
+      {followUpError&&<p className="error" role="alert">{followUpError}</p>}
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
       {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone ? toEnglishDigits(retail.owner_phone) : 'Owner phone not recorded'}</p><ContactActions name={retail.owner_name} phone={retail.owner_phone} shop={retail.retail_name} /><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
-      {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} /></>}
+      {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} onFinished={id => void checkFollowUp(id)} /></>}
       {tab === 'Summary' && <>{ORDER_SPLIT&&<AwaitingInvoices retail={retail} revision={revision}/>}<VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}

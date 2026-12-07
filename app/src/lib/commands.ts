@@ -6,7 +6,7 @@ export type PendingCommand = {
 }
 export type CommandRemote = (rpc: string, id: string, request: unknown) => Promise<unknown>
 const supported = new Set(['issue_solo_invoice_v2','submit_solo_order','invoice_solo_order','update_solo_product_v2','import_solo_data_v2','issue_solo_invoice', 'post_solo_collection', 'reschedule_solo_reminder',
-  'set_solo_service_area', 'publish_solo_survey', 'submit_solo_survey', 'save_solo_survey_draft', 'publish_solo_survey_draft', 'archive_solo_survey', 'submit_solo_survey_v2', 'publish_solo_fx_rate', 'update_solo_product', 'import_solo_data', 'finish_solo_visit', 'correct_solo_client_location', 'update_solo_client', 'submit_solo_observation'])
+  'set_solo_service_area', 'publish_solo_survey', 'submit_solo_survey', 'save_solo_survey_draft', 'publish_solo_survey_draft', 'archive_solo_survey', 'submit_solo_survey_v2', 'publish_solo_fx_rate', 'update_solo_product', 'import_solo_data', 'finish_solo_visit', 'correct_solo_client_location', 'update_solo_client', 'submit_solo_observation', 'set_solo_visit_reminder'])
 
 export async function sendCommand(db: LocalDb, ownerId: string, rpc: string, id: string, request: unknown, remote: CommandRemote) {
   if (!supported.has(rpc)) throw Error('Unsupported operation; retained for review.')
