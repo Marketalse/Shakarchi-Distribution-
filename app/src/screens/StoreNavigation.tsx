@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { googleMapsNavigation, locationShareText } from '../lib/navigation'
 import type { Outlet } from '../lib/types'
 
-/** Navigation uses the saved store pin; never requests device GPS. */
+/** Navigation uses the saved store pin; never requests device GPS. The disclosure link opens directions from the phone's own position. */
 export function StoreNavigation({retail,compact=false,disclosure=false}:{compact?:boolean;disclosure?:boolean;retail:Pick<Outlet,'lat'|'lng'|'retail_name'|'address'>}) {
  const google=googleMapsNavigation(retail.lat,retail.lng),text=locationShareText(retail.retail_name,retail.address,retail.lat,retail.lng)
  const [notice,setNotice]=useState('')
@@ -13,7 +13,7 @@ export function StoreNavigation({retail,compact=false,disclosure=false}:{compact
  }
  const shareButton=<button type="button" onClick={()=>void share()} aria-label={'Share location of '+retail.retail_name}>Share location</button>
  if(!google)return <span className="muted">Location unavailable</span>
- if(disclosure)return <span className={'share-location'+(compact?' compact-map':'')}><button type="button" className="share-location-button" onClick={()=>void share()} aria-label={'Share location of '+retail.retail_name}>{compact?<img className="route-pins" src="/mobile-assets/route-pins.png" alt="" width="26" height="26" />:'Share location'}</button>{notice&&<span role="status" className="muted">{notice}</span>}</span>
+ if(disclosure)return <a className={'share-location'+(compact?' compact-map':'')+' share-location-button'} href={google} target="_blank" rel="noopener noreferrer" aria-label={'Get directions to '+retail.retail_name}>{compact?<img className="route-pins" src="/mobile-assets/route-pins.png" alt="" width="26" height="26" />:'Directions'}</a>
  return <div className={'store-navigation'+(compact?' compact':'')} role="group" aria-label={'Navigate to '+retail.retail_name}>
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
   <a className="button" href={google} target="_blank" rel="noopener noreferrer" aria-label={'Open Google Maps for '+retail.retail_name}>{compact?'Maps':'Google Maps'}</a>
