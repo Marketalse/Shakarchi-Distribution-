@@ -356,10 +356,9 @@
 .mobile-shell .rate-confirm-card strong { font-size:22px; overflow-wrap:anywhere; }
 .mobile-shell .link-button { background:none; border:0; padding:0; min-height:44px; font:inherit; font-weight:600; color:inherit; text-decoration:underline; cursor:pointer; }
 
-/* WhatsApp and Share contact buttons under a customer's phone */
+/* WhatsApp button under a customer's phone */
 .contact-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem;align-items:center}
-.contact-actions a.button,.contact-actions button{min-height:44px;padding:.5rem 1rem;border-radius:8px;font:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.contact-actions .muted{flex-basis:100%;margin:0}
+.contact-actions a.button{min-height:44px;padding:.5rem 1rem;border-radius:8px;font:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 
 /* New version banner */
 .update-banner{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.5rem 1rem;padding:.5rem .75rem;border-radius:8px;background:#132238;color:#fff}
