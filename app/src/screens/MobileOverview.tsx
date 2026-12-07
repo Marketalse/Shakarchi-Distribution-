@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CLIENT_FOLLOWUP } from '../lib/config'
 import { db } from '../lib/db'
-import { fieldTable } from '../lib/offline'
+import { fieldTable, offlineOwner } from '../lib/offline'
 import { invoiceSummary } from '../lib/operational-report'
 import { formatUsd, rateExpiryNotice, type FxVersion } from '../lib/money'
+import { baghdadDay } from '../lib/reporting'
+import { openReminders } from '../lib/visit-reminders'
 import { MobileIcon } from './MobileIcon'
 
 type SnapshotInvoice = { created_at: string; total: string; outstanding: string }
@@ -20,6 +23,17 @@ export function MobileOverview({ version, canUpdateRate = false }: { version: nu
     },error => {if(active)setState({version,error:String(error.message || error)})})
     return () => {active=false}
   },[version])
+  const [visitsDue, setVisitsDue] = useState(0)
+  useEffect(() => {
+    if (!CLIENT_FOLLOWUP) return
+    let active = true
+    // Same clients as the "Visits to make" list: due today or earlier, and still on this phone.
+    void Promise.all([offlineOwner(db).then(owner => openReminders(db, owner ?? '')), db.outlets.toCollection().primaryKeys()]).then(([open, ids]) => {
+      const today = baghdadDay(new Date())
+      if (active) setVisitsDue(ids.filter(id => (open.get(String(id)) ?? '9999') <= today).length)
+    }, () => { if (active) setVisitsDue(0) })
+    return () => { active = false }
+  }, [version])
   const current = state.version === version
   let summary: ReturnType<typeof invoiceSummary> | undefined, summaryError = ''
   try { if (current && state.invoices && state.at) summary = invoiceSummary(state.invoices, period, new Date(state.at)) } catch (e) { summaryError = e instanceof Error ? e.message : String(e) }
@@ -28,6 +42,7 @@ export function MobileOverview({ version, canUpdateRate = false }: { version: nu
     {rateNotice && (canUpdateRate
       ? <section className="rate-banner" role="alert"><span>{rateNotice}</span><Link to="/rate">Update rate</Link></section>
       : <section className="rate-banner" role="alert"><span>The exchange rate has expired. Ask an admin to update it.</span></section>)}
+    {visitsDue > 0 && <section className="rate-banner" role="status"><span>{visitsDue} {visitsDue === 1 ? 'visit' : 'visits'} due today or overdue.</span><Link to="/">See visits</Link></section>}
     <section className="sales-hero"><p>Field workspace</p><strong>Ready for your next visit.</strong><span>Capture once. Keep moving.</span></section>
     {current && state.error && <p role="alert" className="error">{state.error}</p>}
     <div className="dashboard-actions" aria-label="Quick actions">
