@@ -21,7 +21,7 @@ describe('capture once and navigate with the stored destination', () => {
     expect(lines[0]).toBe('Al Noor')
     expect(lines[1]).toBe('Main road')
     expect(lines[2]).toBe('https://www.google.com/maps?q=33.25,44.25')
-    expect(lines[3]).toBe('Waze: https://waze.com/ul?ll=33.25,44.25&navigate=yes')
+    expect(lines[3]).toBe('Waze: https://waze.com/ul?q=Al%20Noor&ll=33.25,44.25&navigate=yes')
     expect(text).not.toContain('%2C')
     expect(lines[4]).toBe('33.25, 44.25')
     expect(locationShareText('A', undefined, 0, 0)!.split('\n')).toHaveLength(4)
