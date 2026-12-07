@@ -1,5 +1,5 @@
 -- 026: optional client Instagram name, and next-visit reminders after a visit with no sale.
--- NOT APPLIED. Needs the owner's approval after a rolled-back dry run. Adds only; no existing row is changed.
+-- Applied to production on 7 Dec 2026 (owner approved, after backup and rolled-back dry run). Adds only; no existing row is changed.
 begin;
 
 alter table public.outlets add column if not exists instagram text
