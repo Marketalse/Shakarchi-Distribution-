@@ -42,7 +42,7 @@ export function MobileOverview({ version, canUpdateRate = false }: { version: nu
     {rateNotice && (canUpdateRate
       ? <section className="rate-banner" role="alert"><span>{rateNotice}</span><Link to="/rate">Update rate</Link></section>
       : <section className="rate-banner" role="alert"><span>The exchange rate has expired. Ask an admin to update it.</span></section>)}
-    {visitsDue > 0 && <section className="rate-banner" role="status"><span>{visitsDue} {visitsDue === 1 ? 'visit' : 'visits'} due today or overdue.</span><Link to="/">See visits</Link></section>}
+    {visitsDue > 0 && <section className="rate-banner" role="status"><span>{visitsDue} {visitsDue === 1 ? 'visit' : 'visits'} due today or overdue.</span><Link to="/?filter=followup">See visits</Link></section>}
     <section className="sales-hero"><p>Field workspace</p><strong>Ready for your next visit.</strong><span>Capture once. Keep moving.</span></section>
     {current && state.error && <p role="alert" className="error">{state.error}</p>}
     <div className="dashboard-actions" aria-label="Quick actions">

@@ -6,7 +6,7 @@ import {CreateOrderInvoice,AwaitingInvoices} from './OrderInvoice'
 import {ORDER_SPLIT,CLIENT_FOLLOWUP} from '../lib/config'
 import {instagramLink} from '../lib/follow-up'
 import {afterVisitFinished,type FollowUp} from '../lib/visit-reminders'
-import {NextVisitCard,NextVisitSection} from './NextVisit'
+import {NextVisitCard} from './NextVisit'
 import {clientDebt} from '../lib/invoice-display'
 import {catalogMode} from '../lib/catalog-display'
 import {ProductImage} from './ProductImage'
@@ -167,7 +167,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
       {tab === 'Profile' && <><ClientOverdue retailName={retail.retail_name} outletId={outletId} revision={revision+version}/><section className="card"><h2>Client profile</h2><p>{retail.owner_name || 'Owner name not recorded'}</p><p>{retail.owner_phone ? toEnglishDigits(retail.owner_phone) : 'Owner phone not recorded'}</p><ContactActions name={retail.owner_name} phone={retail.owner_phone} /><p>{[retail.area,retail.province].join(', ')}</p><Link to={'/admin/clients/'+retail.id}>Edit in admin hub</Link></section></>}
       {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} onFinished={id => void checkFollowUp(id)} /></>}
-      {tab === 'Summary' && <>{CLIENT_FOLLOWUP&&<NextVisitSection key={outletId} outletId={outletId} owner={ownerId}/>}{ORDER_SPLIT&&<AwaitingInvoices retail={retail} revision={revision}/>}<VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
+      {tab === 'Summary' && <>{ORDER_SPLIT&&<AwaitingInvoices retail={retail} revision={revision}/>}<VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}
       {tab === 'Order' && visitError && <p className="error" role="alert">{visitError}</p>}

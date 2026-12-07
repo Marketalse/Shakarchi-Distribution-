@@ -1,10 +1,9 @@
-import { liveQuery } from 'dexie'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../lib/db'
 import { dueDate, NEXT_VISIT_CHOICES } from '../lib/follow-up'
 import { baghdadDay } from '../lib/reporting'
-import { openReminders, queueReminder, type FollowUp, type ReminderAction } from '../lib/visit-reminders'
+import { queueReminder, type FollowUp, type ReminderAction } from '../lib/visit-reminders'
 
 const day = (date: string) => new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const message = (e: unknown) => e instanceof Error ? e.message : String(e)
@@ -38,42 +37,19 @@ export function NextVisitCard({ followUp, owner, onClose, at = new Date() }: { f
   </section></div>
 }
 
-/** Always on the client page: see, set, move or close the next visit without finishing a visit first. */
-export function NextVisitSection({ outletId, owner }: { outletId: string; owner: string }) {
-  const [due, setDue] = useState<string>()
-  const [typed, setTyped] = useState('')
-  const [error, setError] = useState('')
-  useEffect(() => {
-    const live = liveQuery(() => openReminders(db, owner)).subscribe({ next: open => setDue(open.get(outletId)), error: e => setError(message(e)) })
-    return () => live.unsubscribe()
-  }, [outletId, owner])
-  const today = baghdadDay(new Date())
-  async function send(action: ReminderAction, date?: string) {
-    try { await queueReminder(db, owner, outletId, action, date); setError(''); setTyped('') }
-    catch (e) { setError(message(e)) }
-  }
-  return <section className="card next-visit" aria-label="Next visit">
-    <h2>Next visit</h2>
-    <p role="status">{due ? <>{due < today ? 'Overdue: ' : 'Reminder set for '}<strong>{day(due)}</strong></> : 'No reminder set.'}</p>
-    <div className="next-visit-choices">{NEXT_VISIT_CHOICES.map(days => <button key={days} type="button" aria-pressed={due === dueDate(new Date(), days)} onClick={() => void send('schedule', dueDate(new Date(), days))}>In {days} days</button>)}</div>
-    <label>Another date<input type="date" min={today} value={typed} onChange={e => setTyped(e.target.value)} /></label>
-    <button type="button" onClick={() => typed && typed >= today ? void send('schedule', typed) : setError('Pick today or a later date.')}>Set date</button>
-    {due && <div className="next-visit-choices next-visit-close"><button type="button" onClick={() => void send('done')}>Done</button><button type="button" onClick={() => void send('dismiss')}>Remove</button></div>}
-    {error && <p className="error" role="alert">{error}</p>}
-  </section>
-}
-
 export type DueVisit = { outletId: string; name: string; due: string }
 
+/** The Follow up tab: one heading per visit day, oldest first. */
 export function VisitsDue({ visits, onClose }: { visits: DueVisit[]; onClose: (outletId: string, action: 'done' | 'dismiss') => void }) {
   const today = baghdadDay(new Date())
-  if (!visits.length) return null
-  return <section className="card visits-due" aria-label="Visits to make">
-    <h2>Visits to make</h2>
-    <ul>{[...visits].sort((a, b) => a.due.localeCompare(b.due)).map(v => <li key={v.outletId}>
-      <Link to={'/retails/' + v.outletId}><strong>{v.name}</strong><span className={'visit-badge' + (v.due <= today ? ' due' : '')}>{v.due < today ? 'Overdue · ' + day(v.due) : v.due === today ? 'Due today' : day(v.due)}</span></Link>
+  const tomorrow = baghdadDay(new Date(Date.now() + 86_400_000))
+  const title = (due: string) => due < today ? 'Overdue · ' + day(due) : due === today ? 'Today · ' + day(due) : due === tomorrow ? 'Tomorrow · ' + day(due) : day(due)
+  return <div className="visits-due">{[...new Set(visits.map(v => v.due))].sort().map(due => <section key={due} className="card">
+    <h2 className={due <= today ? 'due' : ''}>{title(due)}</h2>
+    <ul>{visits.filter(v => v.due === due).map(v => <li key={v.outletId}>
+      <Link to={'/retails/' + v.outletId}><strong>{v.name}</strong></Link>
       <button type="button" onClick={() => onClose(v.outletId, 'done')}>Done</button>
       <button type="button" aria-label={'Dismiss reminder for ' + v.name} onClick={() => onClose(v.outletId, 'dismiss')}>✕</button>
     </li>)}</ul>
-  </section>
+  </section>)}</div>
 }

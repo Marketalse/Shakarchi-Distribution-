@@ -63,13 +63,14 @@ it('offers lost, keep open or a date after the second visit with no sale', async
   expect(await requests()).toEqual([{ outlet_id: 'a', action: 'lost' }])
 })
 
-it('shows visits to make, filters clients needing follow-up, and completes one with a tap', async () => {
+it('lists follow-ups under a day title in the Follow up tab, and completes one with a tap', async () => {
   await db.outlets.bulkAdd([shop('1', 'Due Shop'), shop('2', 'Quiet Shop')])
   await db.local_meta.put({ key: 'field-table:me:visit_reminders', value: JSON.stringify({ rows: [{ outlet_id: '1', status: 'open', due_date: '2020-01-01' }] }) })
   await render(h(Outlets, { version: 0 }))
-  expect(host.querySelector('.visits-due')!.textContent).toContain('Due Shop')
+  expect(host.querySelector('.visits-due')).toBeNull()
   await press('Follow up')
-  expect([...host.querySelectorAll('.list li strong')].map(e => e.textContent)).toEqual(['Due Shop'])
+  expect(host.querySelector('.visits-due h2')!.textContent).toBe('Overdue · Wed 1 Jan')
+  expect([...host.querySelectorAll('.visits-due li strong')].map(e => e.textContent)).toEqual(['Due Shop'])
   await press('Done')
   expect(host.querySelector('.visits-due')).toBeNull()
   expect(await openReminders(db, 'me')).toEqual(new Map())

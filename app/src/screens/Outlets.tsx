@@ -20,7 +20,7 @@ export function Outlets({ version }: { version: number }) {
   const [queued, setQueued] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
   const [visits, setVisits] = useState<Map<string, number>>(new Map())
-  const [filter, setFilter] = useState<'all' | 'recent' | 'followup'>('all')
+  const [filter, setFilter] = useState<'all' | 'recent' | 'followup'>(CLIENT_FOLLOWUP && params.get('filter') === 'followup' ? 'followup' : 'all')
   const [reminders, setReminders] = useState<Map<string, string>>(new Map())
   const [reminderError, setReminderError] = useState('')
   const loadReminders = () => offlineOwner(db).then(owner => openReminders(db, owner ?? '')).then(setReminders, () => setReminders(new Map()))
@@ -58,7 +58,6 @@ export function Outlets({ version }: { version: number }) {
         <div className="outlet-primary-actions"><Link className="button primary" to="/outlets/new"><MobileIcon name="plus" size={20} />New client</Link><Link className="button primary" to="/?action=survey"><MobileIcon name="check" size={20} />Start survey</Link></div>
       </div>
       {reminderError && <p className="error" role="alert">{reminderError}</p>}
-      {!creatingOrder && !startingSurvey && <VisitsDue visits={outlets.filter((o) => reminders.has(o.id)).map((o) => ({ outletId: o.id, name: o.retail_name, due: reminders.get(o.id)! }))} onClose={(id, action) => void closeReminder(id, action)} />}
       <label className="mobile-search"><MobileIcon name="search" size={21} /><input type="search" placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t.search} /></label>
       <div className="period-toggle client-filter" role="group" aria-label="Filter clients">
         {([['all', 'All'], ['recent', `${RECENT_DAYS} Day`], ...(CLIENT_FOLLOWUP ? [['followup', 'Follow up'] as const] : [])] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>{label}</button>)}
@@ -67,7 +66,9 @@ export function Outlets({ version }: { version: number }) {
       {outlets.length === 0 ? (
         <div className="empty"><img src="/mobile-assets/shop.svg" alt="" /><h2>Your client list starts here</h2><p>Add your first client to take orders and collect market data.</p></div>
       ) : shown.length === 0 ? (
-        <p className="muted">{t.noMatch}</p>
+        <p className="muted">{filter === 'followup' && !query.trim() ? 'No follow-ups.' : t.noMatch}</p>
+      ) : filter === 'followup' && !creatingOrder && !startingSurvey ? (
+        <VisitsDue visits={shown.map((o) => ({ outletId: o.id, name: o.retail_name, due: reminders.get(o.id)! }))} onClose={(id, action) => void closeReminder(id, action)} />
       ) : (
         <ul className="list">
           {shown.map((o) => (
