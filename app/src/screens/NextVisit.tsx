@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { liveQuery } from 'dexie'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../lib/db'
 import { dueDate, NEXT_VISIT_CHOICES } from '../lib/follow-up'
 import { baghdadDay } from '../lib/reporting'
-import { queueReminder, type FollowUp, type ReminderAction } from '../lib/visit-reminders'
+import { openReminders, queueReminder, type FollowUp, type ReminderAction } from '../lib/visit-reminders'
 
 const day = (date: string) => new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const message = (e: unknown) => e instanceof Error ? e.message : String(e)
@@ -35,6 +36,31 @@ export function NextVisitCard({ followUp, owner, onClose, at = new Date() }: { f
       ? <><button type="button" onClick={onClose}>Keep open</button><button type="button" onClick={() => void send('lost').then(ok => { if (ok) onClose() })}>Close as lost</button></>
       : <button type="button" className="primary" onClick={onClose}>OK</button>}
   </section></div>
+}
+
+/** Always on the client page: see, set, move or close the next visit without finishing a visit first. */
+export function NextVisitSection({ outletId, owner }: { outletId: string; owner: string }) {
+  const [due, setDue] = useState<string>()
+  const [typed, setTyped] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const live = liveQuery(() => openReminders(db, owner)).subscribe({ next: open => setDue(open.get(outletId)), error: e => setError(message(e)) })
+    return () => live.unsubscribe()
+  }, [outletId, owner])
+  const today = baghdadDay(new Date())
+  async function send(action: ReminderAction, date?: string) {
+    try { await queueReminder(db, owner, outletId, action, date); setError(''); setTyped('') }
+    catch (e) { setError(message(e)) }
+  }
+  return <section className="card next-visit" aria-label="Next visit">
+    <h2>Next visit</h2>
+    <p role="status">{due ? <>{due < today ? 'Overdue: ' : 'Reminder set for '}<strong>{day(due)}</strong></> : 'No reminder set.'}</p>
+    <div className="next-visit-choices">{NEXT_VISIT_CHOICES.map(days => <button key={days} type="button" aria-pressed={due === dueDate(new Date(), days)} onClick={() => void send('schedule', dueDate(new Date(), days))}>In {days} days</button>)}</div>
+    <label>Another date<input type="date" min={today} value={typed} onChange={e => setTyped(e.target.value)} /></label>
+    <button type="button" onClick={() => typed && typed >= today ? void send('schedule', typed) : setError('Pick today or a later date.')}>Set date</button>
+    {due && <div className="next-visit-choices next-visit-close"><button type="button" onClick={() => void send('done')}>Done</button><button type="button" onClick={() => void send('dismiss')}>Remove</button></div>}
+    {error && <p className="error" role="alert">{error}</p>}
+  </section>
 }
 
 export type DueVisit = { outletId: string; name: string; due: string }

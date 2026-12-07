@@ -384,5 +384,7 @@
 .mobile-shell .next-visit>button { width:100%; min-height:44px; margin-top:8px; }
 .mobile-shell .next-visit button[aria-pressed=true] { background:var(--ink); color:white; }
 .mobile-shell .next-visit .next-visit-choices { display:flex; gap:8px; }
-.mobile-shell .next-visit .next-visit-choices button { flex:1; }
+.mobile-shell .next-visit .next-visit-choices button { flex:1; min-height:44px; }
+.mobile-shell section.card.next-visit h2 { font-size:15px; margin:0 0 6px; }
+.mobile-shell .next-visit .next-visit-close { margin-top:8px; }
 .mobile-shell .instagram-link { display:inline-block; padding:4px 0; font-size:13px; overflow-wrap:anywhere; }
