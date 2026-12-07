@@ -356,10 +356,9 @@
 .mobile-shell .rate-confirm-card strong { font-size:22px; overflow-wrap:anywhere; }
 .mobile-shell .link-button { background:none; border:0; padding:0; min-height:44px; font:inherit; font-weight:600; color:inherit; text-decoration:underline; cursor:pointer; }
 
-/* WhatsApp and Share contact buttons under a customer's phone */
+/* WhatsApp button under a customer's phone */
 .contact-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem;align-items:center}
-.contact-actions a.button,.contact-actions button{min-height:44px;padding:.5rem 1rem;border-radius:8px;font:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.contact-actions .muted{flex-basis:100%;margin:0}
+.contact-actions a.button{min-height:44px;padding:.5rem 1rem;border-radius:8px;font:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 
 /* New version banner */
 .update-banner{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.5rem 1rem;padding:.5rem .75rem;border-radius:8px;background:#132238;color:#fff}
@@ -372,14 +371,14 @@
 
 /* Next-visit reminders and Instagram link */
 .mobile-shell .client-filter button { white-space:nowrap; }
-.mobile-shell .visits-due { margin:10px 0; padding:14px; }
+.mobile-shell .visits-due section { margin:10px 0; padding:14px; }
 .mobile-shell .visits-due h2 { font-size:15px; margin:0 0 6px; }
-.mobile-shell .visits-due ul { list-style:none; margin:0; padding:0; max-height:40vh; overflow-y:auto; }
+.mobile-shell .visits-due h2.due { color:#8a4300; }
+.mobile-shell .visits-due ul { list-style:none; margin:0; padding:0; }
 .mobile-shell .visits-due li { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid #e6eaf0; }
-.mobile-shell .visits-due li a { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; overflow-wrap:anywhere; }
-.mobile-shell .visits-due li button { min-height:40px; padding:8px 12px; border-radius:12px; font-size:12px; }
+.mobile-shell .visits-due li a { flex:1; min-width:0; min-height:44px; display:flex; align-items:center; overflow-wrap:anywhere; }
+.mobile-shell .visits-due li button { min-height:44px; padding:8px 12px; border-radius:12px; font-size:12px; }
 .mobile-shell .visit-badge { align-self:flex-start; display:inline-block; padding:2px 8px; border-radius:10px; background:#E8EEF8; color:var(--ink); font-size:11px; }
-.mobile-shell .visit-badge.due { background:#FDE8D2; color:#8a4300; }
 .mobile-shell .next-visit label { display:block; margin:10px 0 6px; }
 .mobile-shell .next-visit input[type=date] { width:100%; }
 .mobile-shell .next-visit>button { width:100%; min-height:44px; margin-top:8px; }

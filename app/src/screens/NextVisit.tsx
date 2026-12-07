@@ -39,15 +39,17 @@ export function NextVisitCard({ followUp, owner, onClose, at = new Date() }: { f
 
 export type DueVisit = { outletId: string; name: string; due: string }
 
+/** The Follow up tab: one heading per visit day, oldest first. */
 export function VisitsDue({ visits, onClose }: { visits: DueVisit[]; onClose: (outletId: string, action: 'done' | 'dismiss') => void }) {
   const today = baghdadDay(new Date())
-  if (!visits.length) return null
-  return <section className="card visits-due" aria-label="Visits to make">
-    <h2>Visits to make</h2>
-    <ul>{[...visits].sort((a, b) => a.due.localeCompare(b.due)).map(v => <li key={v.outletId}>
-      <Link to={'/retails/' + v.outletId}><strong>{v.name}</strong><span className={'visit-badge' + (v.due <= today ? ' due' : '')}>{v.due < today ? 'Overdue · ' + day(v.due) : v.due === today ? 'Due today' : day(v.due)}</span></Link>
+  const tomorrow = baghdadDay(new Date(Date.now() + 86_400_000))
+  const title = (due: string) => due < today ? 'Overdue · ' + day(due) : due === today ? 'Today · ' + day(due) : due === tomorrow ? 'Tomorrow · ' + day(due) : day(due)
+  return <div className="visits-due">{[...new Set(visits.map(v => v.due))].sort().map(due => <section key={due} className="card">
+    <h2 className={due <= today ? 'due' : ''}>{title(due)}</h2>
+    <ul>{visits.filter(v => v.due === due).map(v => <li key={v.outletId}>
+      <Link to={'/retails/' + v.outletId}><strong>{v.name}</strong></Link>
       <button type="button" onClick={() => onClose(v.outletId, 'done')}>Done</button>
       <button type="button" aria-label={'Dismiss reminder for ' + v.name} onClick={() => onClose(v.outletId, 'dismiss')}>✕</button>
     </li>)}</ul>
-  </section>
+  </section>)}</div>
 }
