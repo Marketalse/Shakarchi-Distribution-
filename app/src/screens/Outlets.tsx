@@ -2,6 +2,8 @@ import {toEnglishDigits} from '../lib/digits'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db } from '../lib/db'
+import { offlineOwner } from '../lib/offline'
+import { recentFirst, isRecent, visitDates, RECENT_DAYS } from '../lib/client-list'
 import type { Outlet } from '../lib/types'
 import { MobileIcon } from './MobileIcon'
 import { StoreNavigation } from './StoreNavigation'
@@ -14,17 +16,23 @@ export function Outlets({ version }: { version: number }) {
   const [outlets, setOutlets] = useState<Outlet[]>([])
   const [queued, setQueued] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
+  const [visits, setVisits] = useState<Map<string, number>>(new Map())
+  const [filter, setFilter] = useState<'all' | 'recent'>('all')
 
   useEffect(() => {
-    void db.outlets.orderBy('retail_name').toArray().then(setOutlets)
+    void db.outlets.toArray().then(setOutlets)
+    // Without saved visit history the list still works, ordered by date added.
+    void offlineOwner(db).then(owner => visitDates(db, owner ?? '')).then(setVisits, () => setVisits(new Map()))
     void db.outbox.where('table').equals('outlets').toArray().then((items) => setQueued(new Set(items.map((i) => i.row_id))))
   }, [version])
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return outlets
-    return outlets.filter((o) => o.retail_name.toLowerCase().includes(q) || o.area.toLowerCase().includes(q) || toEnglishDigits(o.owner_phone ?? '').includes(toEnglishDigits(q)))
-  }, [outlets, query])
+    const sorted = recentFirst(outlets, visits)
+    const rows = filter === 'recent' ? sorted.filter((o) => isRecent(o, visits, new Date())) : sorted
+    if (!q) return rows
+    return rows.filter((o) => o.retail_name.toLowerCase().includes(q) || o.area.toLowerCase().includes(q) || toEnglishDigits(o.owner_phone ?? '').includes(toEnglishDigits(q)))
+  }, [outlets, query, visits, filter])
 
   return (
     <main>
@@ -33,6 +41,9 @@ export function Outlets({ version }: { version: number }) {
         <div className="outlet-primary-actions"><Link className="button primary" to="/outlets/new"><MobileIcon name="plus" size={20} />New client</Link><Link className="button primary" to="/?action=survey"><MobileIcon name="check" size={20} />Start survey</Link></div>
       </div>
       <label className="mobile-search"><MobileIcon name="search" size={21} /><input type="search" placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t.search} /></label>
+      <div className="period-toggle client-filter" role="group" aria-label="Filter clients">
+        {([['all', 'All'], ['recent', `Recent · ${RECENT_DAYS} days`]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>{label}</button>)}
+      </div>
       <p className="client-count">{shown.length} {shown.length === 1 ? 'client' : 'clients'}</p>
       {outlets.length === 0 ? (
         <div className="empty"><img src="/mobile-assets/shop.svg" alt="" /><h2>Your client list starts here</h2><p>Add your first client to take orders and collect market data.</p></div>

@@ -34,6 +34,8 @@ export interface Outlet {
   credit_limit: number
   payment_terms_days: number
   assigned_rep: string
+  /** Set by the server; absent until a client saved on this phone has been downloaded again. */
+  created_at?: string
   updated_at: string
 }
 

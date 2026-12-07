@@ -38,6 +38,7 @@
 .mobile-shell .mobile-search { display:flex; align-items:center; gap:10px; padding:0 16px; background:#fff; border:1px solid var(--line); border-radius:15px; color:var(--muted); }
 .mobile-shell .mobile-search input { padding:14px 0; border:0; background:transparent; }
 .mobile-shell .client-count { font-size:12px; color:var(--muted); }
+.mobile-shell .client-filter { margin-top:8px; }
 .mobile-shell .list .retail-row { padding:16px; border-radius:20px; grid-template-columns:minmax(0,1fr); gap:10px; }
 .mobile-shell .list .retail-row>a.client-identity { display:flex; justify-content:flex-start; gap:13px; padding:0; border-radius:0; }
 .mobile-shell .client-avatar { display:grid; place-items:center; width:44px; height:44px; flex:none; background:#EDF4DA; border-radius:14px; font-size:14px; font-weight:600; }
