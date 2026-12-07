@@ -12,6 +12,7 @@ export function locationShareText(name: string, address: string | undefined, lat
   if (!validDestination(lat,lng)) return null
   // Plain commas on purpose: %2C-encoded links showed 'no results' in Google Maps and Waze.
   const link = `https://www.google.com/maps?q=${lat},${lng}`
-  const waze = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`
+  // Waze shows "No results" for coordinates alone (device test); the store name lets it match the place at that point.
+  const waze = `https://waze.com/ul?q=${encodeURIComponent(name.trim())}&ll=${lat},${lng}&navigate=yes`
   return [name.trim(), address?.trim(), link, 'Waze: ' + waze, `${lat}, ${lng}`].filter(Boolean).join('\n')
 }
