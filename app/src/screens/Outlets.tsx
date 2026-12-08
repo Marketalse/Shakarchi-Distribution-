@@ -85,7 +85,6 @@ export function Outlets({ version }: { version: number }) {
                   {queued.has(o.id) && <span className="tag warn">{t.waitingUpload}</span>}
                 </span>
               </Link>
-              <StoreNavigation retail={o} compact disclosure/>
             </li>
           ))}
         </ul>
