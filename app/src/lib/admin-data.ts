@@ -1,7 +1,7 @@
 import type {ProfitLine} from './finance-reports';
 import {reportingWindow,inReportingWindow,type RecordedVisit} from './operational-report';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { baghdadDay, currentReport, type Balance, type CashEntry, type Reminder } from './reporting';
+import { baghdadDay, currentReport, isTestClient, type Balance, type CashEntry, type Reminder } from './reporting';
 import { sumUsd, usdCents } from './money';
 import type { Outlet } from './types';
 export type AdminInvoice = Balance & {
@@ -98,6 +98,24 @@ export async function loadAdminData(client: SupabaseClient): Promise<AdminData> 
     runs,
     observations,
     loadedAt: new Date().toISOString()
+  };
+}
+/** Business figures leave out test clients and everything recorded against them. Nothing is deleted. */
+export function withoutTestClients(data: AdminData): AdminData {
+  const outlets = new Set(data.clients.filter(c => isTestClient(c.retail_name)).map(c => c.id));
+  if (!outlets.size) return data;
+  const orders = new Set(data.invoices.filter(i => outlets.has(i.outlet_id)).map(i => i.id));
+  const real = (row: { outlet_id: string }) => !outlets.has(row.outlet_id);
+  return {
+    ...data,
+    clients: data.clients.filter(c => !outlets.has(c.id)),
+    invoices: data.invoices.filter(real),
+    cash: data.cash.filter(p => !(p.outlet_id && outlets.has(p.outlet_id)) && !(p.order_id && orders.has(p.order_id))),
+    reminders: data.reminders.filter(r => !orders.has(r.order_id)),
+    runs: data.runs.filter(real),
+    observations: data.observations.filter(real),
+    visits: data.visits?.filter(real),
+    invoiceLines: data.invoiceLines?.filter(l => !orders.has(l.order_id))
   };
 }
 export type AdminPeriod = 'today' | 'week' | 'month' | 'all';

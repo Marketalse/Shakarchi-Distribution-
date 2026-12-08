@@ -5,11 +5,11 @@ import { db } from '../lib/db'
 import { fieldTable, offlineOwner } from '../lib/offline'
 import { invoiceSummary } from '../lib/operational-report'
 import { formatUsd, rateExpiryNotice, type FxVersion } from '../lib/money'
-import { baghdadDay } from '../lib/reporting'
+import { baghdadDay, isTestClient } from '../lib/reporting'
 import { openReminders } from '../lib/visit-reminders'
 import { MobileIcon } from './MobileIcon'
 
-type SnapshotInvoice = { created_at: string; total: string; outstanding: string }
+type SnapshotInvoice = { created_at: string; total: string; outstanding: string; recipient_snapshot?: { name?: string } | null }
 const PERIODS = [{ key: 'today', label: 'Today' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }] as const
 
 /** Field capture only. Reporting and controls belong to the admin website; the two invoice totals below only read the saved snapshot. */
@@ -36,7 +36,7 @@ export function MobileOverview({ version, canUpdateRate = false }: { version: nu
   }, [version])
   const current = state.version === version
   let summary: ReturnType<typeof invoiceSummary> | undefined, summaryError = ''
-  try { if (current && state.invoices && state.at) summary = invoiceSummary(state.invoices, period, new Date(state.at)) } catch (e) { summaryError = e instanceof Error ? e.message : String(e) }
+  try { if (current && state.invoices && state.at) summary = invoiceSummary(state.invoices.filter(i => !isTestClient(i.recipient_snapshot?.name)), period, new Date(state.at)) } catch (e) { summaryError = e instanceof Error ? e.message : String(e) }
   const rateNotice = current && state.rates && state.at ? rateExpiryNotice(state.rates, new Date(state.at)) : undefined
   return <main className="mobile-overview">
     {rateNotice && (canUpdateRate

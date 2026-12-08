@@ -16,12 +16,12 @@ import {AdminNotifications} from './AdminNotifications'
 import {AdminAwaiting} from './AdminAwaiting';
 import {discardRejectedCommand, DISCARDABLE_EXCLUDES, type PendingCommand} from '../lib/commands';
 import {clientPaymentStatus} from '../lib/invoice-display';
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { liveQuery } from 'dexie';
 import { supabase } from '../lib/supabase';
 import { db } from '../lib/db';
-import { adminInvoiceLabel, formatAdminDate, adminSummary, loadAdminData, percentOf, type AdminData, type AdminInvoice, type AdminPeriod } from '../lib/admin-data';
+import { adminInvoiceLabel, formatAdminDate, adminSummary, loadAdminData, percentOf, withoutTestClients, type AdminData, type AdminInvoice, type AdminPeriod } from '../lib/admin-data';
 import { formatUsd, sumUsd, usdCents } from '../lib/money';
 import { currentReport } from '../lib/reporting';
 import { AdminClients } from './AdminClients';
@@ -35,6 +35,8 @@ import { fieldWebsite } from '../lib/app-links';
 import { oneOfEach } from '../lib/sync-message';
 type Workspace = {
   data: AdminData;
+  /** Includes test clients. Only for finding and opening a record, never for totals. */
+  allData: AdminData;
   userId: string;
   refresh: () => void;
   pending: {
@@ -221,7 +223,7 @@ function GrossProfitPanel() {
 }
 function ManagerLanding(){const {data,period,clock}=useWorkspace();return <ManagerHome data={data} period={period} clock={clock}/>}
 function ActivityWorkspace(){const {data,period,clock}=useWorkspace();return <><FieldOperations/><ManagerActivity data={data} period={period} clock={clock}/></>}
-function CustomerWorkspace(){const {data,clock,refresh}=useWorkspace();return <><ManagerClientContext data={data} clock={clock}/><div className="admin-panel"><AdminClients embedded onChanged={refresh}/></div></>}
+function CustomerWorkspace(){const {allData:data,clock,refresh}=useWorkspace();return <><ManagerClientContext data={data} clock={clock}/><div className="admin-panel"><AdminClients embedded onChanged={refresh}/></div></>}
 function Overview() {
   const {
       data,
@@ -477,7 +479,7 @@ function Collections() {
 }
 function Search() {
   const {
-      data
+      allData: data
     } = useWorkspace(),
     [params] = useSearchParams(),
     q = (params.get('q') ?? '').trim().toLowerCase();
@@ -625,10 +627,11 @@ export function AdminWorkspace({
   const location = useLocation(),
     navigate = useNavigate(),
     [params] = useSearchParams();
-  const [data, setData] = useState<AdminData>(),
+  const [allData, setData] = useState<AdminData>(),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true),
     [revision, setRevision] = useState(0);
+  const data = useMemo(() => allData && withoutTestClients(allData), [allData]);
   const [clock, setClock] = useState(Date.now);
   const [period, setPeriod] = useState<AdminPeriod>('week'),
     [query, setQuery] = useState(''),
@@ -783,8 +786,9 @@ export function AdminWorkspace({
 <p>{heading[1]}</p>
 </div>{location.pathname === '/admin/clients' && <Link className="admin-primary" to="/admin/clients/new">+ New client</Link>}{segment === 'orders' && <Link className="admin-secondary" to="/admin/clients">Choose client for a new order →</Link>}</div>
    {syncError && <p role="alert" className="error">Sync paused: {oneOfEach(syncError)}. Pending records are retained.</p>}{error && <div className="admin-error" role="alert">Could not refresh admin data: {error} <button onClick={refresh}>Retry</button>{data && <small>Showing the last successful load from {date(data.loadedAt)}.</small>}</div>}
-   <RejectedRequests userId={userId} onDiscarded={() => void sync()} />{!data ? loading ? <p role="status">Loading your workspace…</p> : null : <WorkspaceContext.Provider value={{
+   <RejectedRequests userId={userId} onDiscarded={() => void sync()} />{!data || !allData ? loading ? <p role="status">Loading your workspace…</p> : null : <WorkspaceContext.Provider value={{
         data,
+        allData,
         userId,
         refresh,
         pending,
@@ -825,7 +829,7 @@ export function AdminWorkspace({
           timeZone: 'Asia/Baghdad',
           dateStyle: 'medium',
           timeStyle: 'short'
-        }).format(new Date(data.loadedAt))} · Baghdad time</footer>}
+        }).format(new Date(data.loadedAt))} · Baghdad time{data !== allData && ' · Test client left out of lists and totals; use search to open it'}</footer>}
   </div>
  </div>;
 }
