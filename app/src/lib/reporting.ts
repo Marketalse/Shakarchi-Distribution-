@@ -2,6 +2,8 @@ import { sumUsd, usdAmount, usdCents } from './money.js'
 export type Balance = { id: string; invoice_no: number; outlet_id: string; total: string | number; collected: string | number; outstanding: string | number; overpayment: string | number; due_date: string | null; payment_status: string; recipient_snapshot?: { name?: string } | null }
 export type CashEntry = { id: string; order_id: string | null; amount: string | number }
 export type Reminder = { order_id: string; status: string; scheduled_at: string | null }
+/** Owner rule, 5 Dec 2026: the test outlet marks test data. Matched by name, not by archived, so a real archived client's debt still counts. */
+export const isTestClient = (name: unknown) => typeof name === 'string' && /^\s*zz test\b/i.test(name)
 export const baghdadDay = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
 /** Current balances; all-time cash. Never join ledger rows onto invoice lines. */
 export function currentReport(invoices: Balance[], cash: CashEntry[], reminders: Reminder[], at: Date) {

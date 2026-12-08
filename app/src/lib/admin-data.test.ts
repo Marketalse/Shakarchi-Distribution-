@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { adminSummary, percentOf, adminRows, formatAdminDate, type AdminData } from './admin-data';
+import { adminSummary, withoutTestClients, percentOf, adminRows, formatAdminDate, type AdminData } from './admin-data';
 import type { SupabaseClient } from '@supabase/supabase-js';
 const data: AdminData = {
   clients: [],
@@ -135,3 +135,26 @@ it('separates today cash reversals/refunds from the original invoice cohort with
  const today=adminSummary(source,'today',at),all=adminSummary(source,'all',at)
  expect(today.sales).toBe('0.00');expect(today.cash).toBe('-15.00');expect(all.sales).toBe('100.00');expect(all.cash).toBe('45.00');expect(all.report.outstanding).toBe('55.00');expect(all.report.discrepancy).toBe('0.00')
 })
+
+it('leaves test clients out of the figures but keeps the debt of an archived real client', () => {
+  const client = (id: string, retail_name: string) => ({ id, retail_name, archived_at: '2026-12-05T00:00:00Z' }) as AdminData['clients'][number];
+  const invoice = (id: string, outlet_id: string, total: string, collected: string, outstanding: string) => ({ id, outlet_id, total, collected, outstanding, invoice_no: 1, overpayment: '0.00', due_date: '2026-12-01', payment_status: 'Partially paid', created_at: '2026-12-04T10:00:00Z' });
+  const receipt = (id: string, order_id: string | null, outlet_id: string | undefined, amount: string) => ({ id, order_id, outlet_id, amount, collected_at: '2026-12-04T11:00:00Z', entry_type: 'receipt', method: 'cash' });
+  const line = (id: string, order_id: string) => ({ id, order_id }) as NonNullable<AdminData['invoiceLines']>[number];
+  const visit = (id: string, outlet_id: string) => ({ id, outlet_id, checked_in_at: '2026-12-04T09:00:00Z', checked_out_at: null });
+  const reminder = (order_id: string) => ({ order_id, status: 'pending', scheduled_at: '2026-12-05T10:00:00Z' });
+  const all: AdminData = {
+    ...data,
+    clients: [client('real', 'Shop'), client('test', 'ZZ TEST CLIENT (delete later)')],
+    invoices: [invoice('r', 'real', '10.00', '4.00', '6.00'), invoice('t', 'test', '99.00', '9.00', '90.00')],
+    cash: [receipt('p1', 'r', 'real', '4.00'), receipt('p2', 't', undefined, '8.00'), receipt('p3', null, 'test', '1.00')],
+    reminders: [reminder('r'), reminder('t')],
+    visits: [visit('v1', 'real'), visit('v2', 'test')],
+    invoiceLines: [line('l1', 'r'), line('l2', 't')],
+  };
+  const figures = withoutTestClients(all), summary = adminSummary(figures, 'all', new Date('2026-12-08T10:00:00Z'));
+  expect([summary.sales, summary.cash, summary.report.outstanding, summary.report.overdue, summary.report.due.length, summary.report.discrepancy]).toEqual(['10.00', '4.00', '6.00', '6.00', 1, '0.00']);
+  expect([figures.clients, figures.visits, figures.invoiceLines].map(rows => rows!.map(r => r.id))).toEqual([['real'], ['v1'], ['l1']]);
+  expect(all.invoices).toHaveLength(2);
+  expect(withoutTestClients(figures)).toBe(figures);
+});
