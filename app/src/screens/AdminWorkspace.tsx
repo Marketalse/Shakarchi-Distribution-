@@ -60,6 +60,7 @@ const descriptions: Record<string, [string, string]> = {
   activity: ['Field Activity', 'Explore confirmed visits, invoices and survey activity.'],
   reports: ['Reports', 'Reconciled sales, gross profit and field performance.'],
   clients: ['Clients', 'Manage your retail network and client profiles.'],
+  awaiting: ['Awaiting invoice', 'Turn field orders into invoices.'],
   orders: ['Orders & invoices', 'Review invoices and collection balances.'],
   collections: ['Collections', 'A focused workspace for payment follow-up.'],
   catalog: ['Catalog', 'Your existing product and brand records.'],

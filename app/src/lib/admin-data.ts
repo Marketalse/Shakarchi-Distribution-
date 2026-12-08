@@ -72,16 +72,20 @@ export type AdminData = {
   loadedAt: string;
 };
 export async function adminRows<T>(client: SupabaseClient, table: string, columns: string, key = 'id'): Promise<T[]> {
-  const result: T[] = [];
-  for (let offset = 0;; offset += 500) {
-    const {
-      data,
-      error
-    } = await client.from(table).select(columns).order(key).range(offset, offset + 499);
+  const size = 500;
+  const page = async (offset: number, options?: { count: 'exact' }) => {
+    const { data, error, count } = await client.from(table).select(columns, options).order(key).range(offset, offset + size - 1);
     if (error) throw Error(error.message);
-    result.push(...(data as T[]));
-    if (data.length < 500) return result;
-  }
+    return { rows: data as T[], count };
+  };
+  const first = await page(0, { count: 'exact' });
+  // The first page says how many rows exist, so the other pages load together instead of one after another.
+  const offsets: number[] = [];
+  for (let offset = size; offset < (first.count ?? 0); offset += size) offsets.push(offset);
+  const pages = [first, ...await Promise.all(offsets.map(offset => page(offset)))];
+  // Rows added meanwhile, or no count: keep reading until a page is not full.
+  while (pages[pages.length - 1].rows.length === size) pages.push(await page(pages.length * size));
+  return pages.flatMap(p => p.rows);
 }
 export async function loadAdminData(client: SupabaseClient): Promise<AdminData> {
   const [clients, invoices, cash, reminders, products, surveys, runs, observations,visits,invoiceLines] = await Promise.all([adminRows<AdminData['clients'][number]>(client, 'outlets', '*'), adminRows<AdminInvoice>(client, 'solo_invoice_balances', 'id,invoice_no,outlet_id,total,collected,outstanding,overpayment,due_date,payment_status,recipient_snapshot,created_at'), adminRows<AdminCash>(client, 'payments', 'id,outlet_id,order_id,amount,collected_at,entry_type,method,note'), adminRows<Reminder>(client, 'collection_reminders', 'order_id,status,scheduled_at', 'order_id'), adminRows<AdminProduct>(client, 'products', 'id,sku,brand,brand_id,product_line,flavour,active,is_own_brand,currency,selling_price,cost_price,items_per_half_pack,packs_per_box,puffs,units_per_carton'), adminRows<AdminSurvey>(client, 'survey_versions', 'id,title,questions,created_at'), adminRows<AdminRun>(client, 'survey_runs', 'id,version_id,outlet_id,created_at,answers'), adminRows<AdminData['observations'][number]>(client, 'market_observations', 'id,outlet_id,created_at,brand,kind,price'),adminRows<RecordedVisit>(client,'visits','id,outlet_id,checked_in_at,checked_out_at'),adminRows<ProfitLine>(client,'order_lines','id,order_id,product_id,kind,quantity,unit_price,unit_cost,line_total,product_snapshot')]);
