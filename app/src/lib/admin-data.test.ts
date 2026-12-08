@@ -158,3 +158,23 @@ it('leaves test clients out of the figures but keeps the debt of an archived rea
   expect(all.invoices).toHaveLength(2);
   expect(withoutTestClients(figures)).toBe(figures);
 });
+
+it('loads the pages after the first together, in order, and still reads rows added meanwhile', async () => {
+  const run = async (total: number, count: number) => {
+    const source = Array.from({ length: total }, (_, id) => ({ id })), waiting: (() => void)[] = [];
+    let together = 0;
+    const client = { from: () => ({ select: () => ({ order: () => ({ range: async (start: number, end: number) => {
+      if (start && start < count) {
+        together = Math.max(together, waiting.length + 1);
+        // Later pages answer first, so order must not depend on arrival.
+        await new Promise<void>(done => { waiting.push(done); setTimeout(() => waiting.pop()?.(), 5); });
+      }
+      return { data: source.slice(start, end + 1), error: null, count: start ? null : count };
+    } }) }) }) } as unknown as SupabaseClient;
+    return { ids: (await adminRows<{ id: number }>(client, 'example', 'id')).map(r => r.id), together, expected: source.map(r => r.id) };
+  };
+  const normal = await run(2008, 2008), grew = await run(1001, 1000);
+  expect(normal.together).toBe(4);
+  expect(normal.ids).toEqual(normal.expected);
+  expect(grew.ids).toEqual(grew.expected);
+});
