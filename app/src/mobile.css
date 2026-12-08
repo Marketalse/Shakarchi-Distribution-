@@ -120,7 +120,7 @@
 @media(prefers-reduced-motion:reduce) { .mobile-shell * { scroll-behavior:auto; } }
 
 .mobile-shell .client-heading { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-.mobile-shell .client-heading>div { flex:1; min-width:0; }
+.mobile-shell .client-heading>div { flex:1 1 180px; min-width:0; }
 .mobile-shell .client-heading h1 { display:block; font-size:19px; overflow-wrap:anywhere; }
 .mobile-shell .client-heading p { font-size:12px; }
 .mobile-shell .client-heading .store-navigation { width:100%; padding-left:56px; }
