@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../lib/db'
 import { createOutlet } from '../lib/outlet'
@@ -27,6 +27,8 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
   const [pos, setPos] = useState<Position | null>(null)
   const [gpsBusy, setGpsBusy] = useState(false)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const savingNow = useRef(false)
   const [existing, setExisting] = useState<{ id: string; name: string } | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
@@ -67,7 +69,13 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
     } catch (e) { setError((e as Error).message) }
   }
 
-  function submit(e: FormEvent) { e.preventDefault(); void save() }
+  // A second tap while the first save is still running is ignored, so one tap makes one client.
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (savingNow.current) return
+    savingNow.current = true; setSaving(true)
+    try { await save() } finally { savingNow.current = false; setSaving(false) }
+  }
 
   return (
     <main>
@@ -107,7 +115,7 @@ export function NewOutlet({ repId, onSaved, adminMode=false }: { repId: string; 
         </p>}
         <div className="row">
           <button type="button" onClick={() => navigate(-1)}>{t.form.cancel}</button>
-          <button className="primary">{t.form.save}</button>
+          <button className="primary" disabled={saving}>{saving ? 'Saving…' : t.form.save}</button>
         </div>
       </form>
     </main>
