@@ -61,3 +61,7 @@ The [Delivery Tracker](https://github.com/users/Marketalse/projects/3) is a priv
 ## 24 November 2026 — Product images and design #2
 
 #81 / #82: implementation and local verification complete; review/release pending. Additive migration 017, private owner image editor, mobile image cache and approved card layout. 145 app tests, both builds and database 001–017 regressions pass; synthetic phone preview verified. #58 remains open; signed-in real upload acceptance is pending. See [contract and evidence](../Technical/Product-images-and-catalogue-card.md).
+
+## 10 December 2026 — Returns, trials and refunds
+
+GitHub issue pending (create on owner OK; reconcile here). Owner exception to the enhancement-only phase: in scope because necessary. Verdict APPROVE/ADAPT: spec adapted to the solo-owner, USD and offline-queue design in [Returns-trials-refunds-build-prompt](../Technical/Returns-trials-refunds-build-prompt.md); owner accepted the six defaults. Step 1 (migration 027, tables, views, database tests) approved and built locally: 027, rollback, live check script and PGlite tests pass (a mutation of the allocation cap was caught). Not applied anywhere; live dry run `Work/live-027.sh dry` pending, run by the owner. GitHub issue not created (sandbox TLS error on api.github.com): create it from the checklist in the spec and reconcile here. Open: confirm 021 is live; Notion hub update pending.
