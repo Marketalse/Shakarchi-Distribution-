@@ -25,7 +25,7 @@ it('creates the reminder and shows it when a visit with no sale is finished', as
     h(Route, { path: '/retails/:outletId', element: h(RetailDetail, { version: 0, ownerId: 'me', onCaptureChanged: () => {}, onSyncRequested: async () => {} }) })))) })
   await settle()
   expect(host.querySelector('a.instagram-link')!.getAttribute('href')).toBe('https://www.instagram.com/shop.name/')
-  const finish = [...host.querySelectorAll('button')].find(b => b.textContent === 'Finish this visit')!
+  const finish = [...host.querySelectorAll('button')].find(b => b.textContent === 'Finish visit')!
   await act(async () => finish.click())
   await settle()
   expect(host.querySelector('.next-visit')!.textContent).toContain('Reminder set for')

@@ -118,15 +118,21 @@ it('retains answers and the original resolved visit when a closed visit rejects 
 });
 
 describe('one order per visit',()=>{
-  it('opens a new visit for the next order but lets a survey keep using the old one',async()=>{
+  it('finishes the visit once its order is accepted, and gives a later order or survey a new one',async()=>{
     const db=create();await bindWorkspaceOwner(db,'owner')
     const first=await openCaptureSession(db,'owner','client','order')
     expect((await openCaptureSession(db,'owner','client','order')).id).toBe(first.id)
     await markOrderTaken(db,first.id)
-    expect((await openCaptureSession(db,'owner','client','survey')).id).toBe(first.id)
-    const next=await openCaptureSession(db,'owner','client','order')
-    expect(next.id).not.toBe(first.id)
     expect((await db.capture_sessions.get(first.id))?.finish_requested).toBe(true)
+    expect((await openCaptureSession(db,'owner','client','survey')).id).not.toBe(first.id)
+  })
+  it('keeps the visit open after an order while a survey is half filled',async()=>{
+    const {db,visit,draft}=await prepared()
+    await saveSurveyDraft(db,draft)
+    await markOrderTaken(db,visit.id)
+    expect((await db.capture_sessions.get(visit.id))?.finish_requested).toBeFalsy()
+    expect((await openCaptureSession(db,'owner','client','survey')).id).toBe(visit.id)
+    expect((await openCaptureSession(db,'owner','client','order')).id).not.toBe(visit.id)
   })
   it('sends the staged shelf photo before the response, once, and keeps the same path on retry',async()=>{
     const {db,draft}=await prepared(), s=server()

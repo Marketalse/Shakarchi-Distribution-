@@ -109,7 +109,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       await archiveRejectedRate(db,await offlineOwner(db),item.command)
       pending.current=null;setPendingView(null);setRateState('pending')
       clearMatchingRatePointer(localStorage,item.command.id);clearMatchingRatePointer(sessionStorage,item.command.id)
-      setError('');setNotice('Rejected request retained for review. Correct the rate and choose a future expiry, then Save.')
+      setError('');setNotice('Rejected request retained for review. Correct the rate, then Save.')
     }catch(failure){setError((failure as Error).message)}finally{setBusy(false)}
   }
 
@@ -165,7 +165,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       setRevision(value => value + 1);onChanged?.();return true
     } catch (failure) {
       const code = (failure as Error & { code?: string }).code
-      setError(label === 'Parallel market rate' && code === 'P0001' ? 'Enter a rate above 0 and a future expiry.' : (failure as Error).message)
+      setError(label === 'Parallel market rate' && code === 'P0001' ? 'Enter a rate above 0.' : (failure as Error).message)
     } finally {
       setBusy(false)
     }
@@ -204,7 +204,7 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
           break
         }
         case 'fx-rate': {
-          const request=manualRateRequest(get('exchange_rate_used'),get('valid_until'))
+          const request=manualRateRequest(get('exchange_rate_used'))
           await perform('Parallel market rate', request, command => api.publishRate(command as Parameters<typeof api.publishRate>[0]))
           break
         }
@@ -294,12 +294,11 @@ export function OwnerAdmin({section,embedded=false,onChanged,productId,editorOnl
       <h2>Today's exchange rate</h2>
       {latestRate && <section className="card">
         <strong>{format(latestRate.exchange_rate_used)} IQD per $1</strong>
-        <p>{rateExpired ? 'Expired — publish a new rate for local cash' : 'Active'} · {format(latestRate.rate_source)}</p>
-        <p>Recorded {date(latestRate.rate_timestamp)} · Expires {date(latestRate.valid_until)}</p>
+        <p>{rateExpired ? 'Expired — save it once more to keep it in force' : 'In force until you change it'} · {format(latestRate.rate_source)}</p>
+        <p>Recorded {date(latestRate.rate_timestamp)}</p>
       </section>}
       <form {...formProps} data-kind="fx-rate">
-        <label>IQD per $1<input disabled={busy||Boolean(pendingView)} name="exchange_rate_used" type="number" min="0.00000001" step="0.00000001" required /></label>
-        <label>Valid until · Baghdad time<input disabled={busy||Boolean(pendingView)} name="valid_until" type="datetime-local" required /></label>
+        <label>IQD per $1<input disabled={busy||Boolean(pendingView)} name="exchange_rate_used" key={latestRate?.id as string} defaultValue={latestRate?Number(latestRate.exchange_rate_used):undefined} type="number" min="0.00000001" step="0.00000001" required /></label>
         <button className="primary" disabled={busy||Boolean(pendingView)}>{busy?'Saving…':'Save'}</button>
       </form>
       <details className="secondary-details"><summary>Rate history</summary>

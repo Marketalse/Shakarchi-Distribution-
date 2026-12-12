@@ -3,6 +3,7 @@ import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {CartDispatchNoteButton} from './DispatchNoteButton'
 import {CreateOrderInvoice,AwaitingInvoices} from './OrderInvoice'
+import {VisitBar} from './VisitBar'
 import {ORDER_SPLIT,CLIENT_FOLLOWUP} from '../lib/config'
 import {instagramLink} from '../lib/follow-up'
 import {afterVisitFinished,type FollowUp} from '../lib/visit-reminders'
@@ -124,15 +125,22 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
     )
     return () => { active = false }
   }, [outletId, tab,ownerId,visitRefresh])
-  async function finishVisit() {
-    if (!supabase || !visitId || visitBusy) return
+  async function startVisit() {
+    if (visitBusy) return
+    setVisitBusy(true)
+    try { await openCaptureSession(db,ownerId,outletId!,'survey'); setVisitError('') }
+    catch (failure) { setVisitError(message(failure)) }
+    finally { setVisitBusy(false) }
+  }
+  async function finishVisit(sessionId=visitId) {
+    if (!supabase || !sessionId || visitBusy) return
     setVisitBusy(true)
     try {
       const draft=await db.local_meta.get(`order-draft:${ownerId}:${outletId}`)
       const pending=await db.local_meta.get(`order-pending:${ownerId}:${outletId}`)
       if(draft && !pending && Object.values(JSON.parse(draft.value).lines??{}).some(q=>Number(q)>0))throw Error('Submit or remove the saved order draft before finishing this visit.')
-      await requestCaptureFinish(db,ownerId,visitId)
-      await checkFollowUp(visitId)
+      await requestCaptureFinish(db,ownerId,sessionId)
+      await checkFollowUp(sessionId)
       if(navigator.onLine)void onSyncRequested()
       setVisitId(''); setTab('Summary'); setRevision(value => value + 1)
     } catch (failure) { setVisitError(message(failure)) }
@@ -144,7 +152,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
     String(outletId) + ':' + version + ':' + revision,
     String(outletId),
   )
-  const orderConfirmed=useCallback((invoice:{order_id:string;invoice_no:number})=>{setConfirmation({id:invoice.order_id,number:invoice.invoice_no});setRevision(n=>n+1);setTab('Summary');setSurveyPrompt(!ORDER_SPLIT)},[])
+  const orderConfirmed=useCallback((invoice:{order_id:string;invoice_no:number})=>{setConfirmation({id:invoice.order_id,number:invoice.invoice_no});setRevision(n=>n+1);setTab('Summary');setSurveyPrompt(!ORDER_SPLIT);if(visitId){setVisitId('');void checkFollowUp(visitId)}},[visitId])
   if (!outletId || !retail) return <main><Link to="/">Retail list</Link><p>Retail details are unavailable.</p></main>
 
   return (
@@ -161,7 +169,8 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
           <MobileIcon name={action.icon} size={22}/><span>{action.label}</span>
         </button>)}
       </nav>
-      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed. You can start a survey now or return to it later.</p>{ORDER_SPLIT?<CreateOrderInvoice soloOrderId={confirmation.id} onCreated={()=>setRevision(n=>n+1)}/>:<InvoicePdfActions invoiceId={confirmation.id}/>}</section>}
+      {!(tab==='Order'&&orderReviewing)&&<VisitBar key={'visit-'+outletId} owner={ownerId} outlet={outletId} busy={visitBusy} error={visitError} onStart={()=>void startVisit()} onFinish={id=>void finishVisit(id)}/>}
+      {confirmation&&<section className="card order-confirmation"><p role="status">✓ Thank you! Order #{confirmation.number} submitted.</p><p className="muted">Order confirmed and visit finished. You can still start a survey.</p>{ORDER_SPLIT?<CreateOrderInvoice soloOrderId={confirmation.id} onCreated={()=>setRevision(n=>n+1)}/>:<InvoicePdfActions invoiceId={confirmation.id}/>}</section>}
       {followUp?.outletId===outletId&&<NextVisitCard followUp={followUp} owner={ownerId} onClose={()=>setFollowUp(undefined)}/>}
       {followUpError&&<p className="error" role="alert">{followUpError}</p>}
       {surveyPrompt&&<div className="survey-prompt-backdrop"><section className="card survey-prompt" role="dialog" aria-modal="true" aria-labelledby="survey-prompt-title"><h2 id="survey-prompt-title">Start a survey?</h2><p>Order confirmed for {retail.retail_name}. Would you like to start a survey now?</p><div><button className="primary" onClick={()=>{setSurveyPrompt(false);setTab('Survey forms')}}>Start survey</button><button type="button" onClick={()=>setSurveyPrompt(false)}>Not now</button></div></section></div>}
@@ -170,10 +179,8 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       {tab === 'Summary' && <>{ORDER_SPLIT&&<AwaitingInvoices retail={retail} revision={revision}/>}<VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
       {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}
-      {tab === 'Order' && visitError && <p className="error" role="alert">{visitError}</p>}
       {tab === 'Order' && visitId && !visitBusy && !visitError && staleSince && staleOk!==visitId && <section className="card visit-stale" role="alert"><h2>Unfinished visit</h2><p>You have an unfinished visit with {retail.retail_name} from {new Date(staleSince).toLocaleDateString()}. Continue it, or finish it and start a new one.</p><button className="primary" onClick={()=>setStaleOk(visitId)}>Continue this visit</button><button onClick={()=>void finishVisit()}>Finish it and start new</button></section>}
       {tab === 'Order' && visitId && !visitBusy && !visitError && !(staleSince && staleOk!==visitId) && <OrderForm key={outletId} retail={retail} reviewBack={reviewBack} onReviewingChange={setOrderReviewing} ownerId={ownerId} cacheVersion={version} outletId={outletId} visitId={visitId} onSaved={orderConfirmed} onVisitTaken={()=>setVisitRefresh(n=>n+1)} onSurvey={()=>setTab('Survey forms')} />}
-            {tab === 'Order' && visitId && <button disabled={visitBusy} onClick={() => void finishVisit()}>Finish this visit</button>}
     </main>
   )
 }

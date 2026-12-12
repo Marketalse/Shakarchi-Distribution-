@@ -8,14 +8,11 @@ const create=()=>{const db=new LocalDb('rate-pending-'+crypto.randomUUID());data
 afterEach(async()=>{for(const db of databases.splice(0))await db.delete()})
 const command=()=>({id:crypto.randomUUID(),request:{exchange_rate_used:'1500',valid_until:'2026-11-22T12:00:00Z',rate_source:'Synthetic'}})
 const validation='Enter a positive IQD-per-USD rate, source and future expiry'
-it('rejects past or invalid Baghdad expiry and invalid rates before creating an operation',()=>{
- const now=Date.parse('2026-11-22T12:00:00Z')
- expect(manualRateRequest('1500','2026-11-22T16:00',now)).toEqual({exchange_rate_used:'1500',rate_source:'Manual admin entry',valid_until:'2026-11-22T13:00:00.000Z'})
- expect(()=>manualRateRequest('1500','2026-11-22T15:00',now)).toThrow('later than now')
- expect(()=>manualRateRequest('1500','2027-02-30T16:00',now)).toThrow('valid Baghdad')
- expect(()=>manualRateRequest('0','2026-11-22T16:00',now)).toThrow('above zero')
- expect(()=>manualRateRequest('1.000000001','2026-11-22T16:00',now)).toThrow('valid decimal')
- expect(manualRateRequest('1500','2026-11-22T16:00:30',now).valid_until).toBe('2026-11-22T13:00:30.000Z')
+it('saves a rate with no end date and rejects invalid rates before creating an operation',()=>{
+ // Owner rule: a rate stays in force until a new one is saved, so it is stored with a far-future end.
+ expect(manualRateRequest('1500')).toEqual({exchange_rate_used:'1500',rate_source:'Manual admin entry',valid_until:'2099-12-31T20:59:00.000Z'})
+ expect(()=>manualRateRequest('0')).toThrow('above zero')
+ expect(()=>manualRateRequest('1.000000001')).toThrow('valid decimal')
 })
 it('keeps a lost-response request frozen and refuses correction',async()=>{
  const db=create(),item=command()
