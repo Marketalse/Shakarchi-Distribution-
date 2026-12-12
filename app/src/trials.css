@@ -1,0 +1,16 @@
+/* Trial screens. Logical properties only, so right-to-left languages need no extra rules. */
+.trials { display:grid; gap:12px; }
+.trial-head, .trial-actions, .trial-line, .trials-home li { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.trial-actions button { flex:1; min-height:44px; }
+.trial-due { color:var(--danger, #b42318); font-weight:700; }
+.trial-form { display:grid; gap:10px; margin-block-start:10px; }
+.trial-line { border-block-end:1px solid var(--line, #ddd); padding-block:8px; }
+.trial-line > div:first-child { display:grid; min-inline-size:0; text-align:start; }
+.mobile-shell .trial-line .stepper { display:flex; align-items:center; margin-inline-start:auto; }
+.mobile-shell .trial-line .stepper button { inline-size:44px; min-block-size:44px; }
+.trial-line output { min-inline-size:88px; text-align:center; font-size:.8rem; }
+.trial-money { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.trial-money label:first-child { grid-column:1 / -1; }
+.trial-money input, .trial-money select { inline-size:100%; }
+.trials-home ul { list-style:none; margin:0; padding:0; }
+.trials-home li { padding-block:6px; }

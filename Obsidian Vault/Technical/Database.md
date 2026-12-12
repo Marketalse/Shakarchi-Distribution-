@@ -24,3 +24,30 @@ RLS is enabled on all nine tables. Triggers block update/delete for orders, line
 - Current USD balances, all-time signed cash, overdue balances and due in-app reminders use existing views/ledger/RPCs via PR #32; #26 is complete. No additional finance tables or automated FX service were added.
 - Capture-once GPS is deployed. #29 remains open for phone permission/accuracy and native navigation acceptance. Multi-session finance concurrency remains a pilot check.
 - Separate physical catalog/competitor tables remain a proposal, not an approved replacement for the classified shared registry.
+
+## Migration 027 — trials, returns, credit and deposits (10 December 2026, not applied)
+
+Draft with passing disposable tests; live dry run and owner approval pending. Spec: [Returns-trials-refunds-build-prompt](Returns-trials-refunds-build-prompt.md).
+
+- New tables, owner-read only, written only by owner RPCs (added in steps 2–4): `trials`, `trial_lines`, `return_requests`, `return_request_lines`, `credit_notes`, `credit_note_lines`, `payment_clearances`, `allocations`. Quantities are half packs, money is USD.
+- `payments` gains `trial_id` and `credit_note_id` and a `deposit` entry type. A deposit has no invoice and is positive. A refund of unused credit is negative, has a note and points to exactly one source (a deposit or a credit note). Payments stay append-only; a held transfer is cleared by a `payment_clearances` row, never by editing the payment.
+- `allocations` apply a deposit or credit note to an invoice. A trigger stops a source being over-used or an invoice being over-applied. A correction is a negative row with a note.
+- `solo_invoice_balances` keeps its columns; `outstanding`, `overpayment` and `payment_status` now count applied credit as well as cash. With no allocations the numbers are identical (tested).
+- New views: `v_customer_unused_credit` (unused and refundable credit; held transfers are not refundable), `v_customer_balance` (invoiced, collected, owed, unused credit, net), `v_trials_due` (Baghdad date), `v_trial_sell_through`.
+- Tests: `supabase/tests/solo-integration.mjs` (PGlite) and the rolled-back live script `supabase/tests/027_returns_trials_refunds_check.sql`; rollback `supabase/rollbacks/027_returns_trials_refunds.sql`; live runner `Work/live-027.sh dry`.
+
+## Migration 028 — trial functions (12 December 2026, not applied)
+
+- `leave_trial`, `settle_trial`, `cancel_trial`: owner-only, idempotent by operation id. A trial's id is its operation id. Leaving stock creates no invoice; settlement invoices only what was kept, applies the trial's deposits and records any cash in one transaction. It never pays money out.
+- `invoice_solo_order` now shares `wsd_private.create_invoice` with settlement; behaviour unchanged.
+- 027 (still unapplied) gained `trial_lines.unit_cost`.
+- Phone: Trial tab and "Trials due today" Home card behind `VITE_TRIALS=true`; keep it off until 027 and 028 are live. Queued trial requests are shown from the offline queue; no new local table.
+- Tests: `supabase/tests/solo-integration.mjs`, `supabase/tests/028_trial_functions_check.sql`, `app/src/lib/trials.test.ts`; rollback `supabase/rollbacks/028_trial_functions.sql`; live runner `Work/live-028.sh dry`.
+
+## Migration 029 — refunds (12 December 2026, not applied)
+
+- `create_refund` (owner only, idempotent): up to the shop's cleared unused credit, oldest source first, one negative payment row per source, note required. Dinar refunds use the deposit's own rate and must fit within one source.
+- `mark_payment_cleared`: a transfer deposit becomes refundable. `v_credit_sources` shows what is unused per deposit or credit note; a deposit securing an open trial is held.
+- `v_customer_unused_credit` keeps its columns and now holds back only the unused part of held sources.
+- Admin "Refunds" page behind `VITE_TRIALS=true`. Recording a refund moves no money. Step 4 note: the credit-note knock-off must subtract refunds, because `allocation_guard` caps allocations only.
+- Tests: `supabase/tests/solo-integration.mjs`, `029_refunds_check.sql`; rollback `supabase/rollbacks/029_refunds.sql`; live runner `Work/live-029.sh dry` (after 028).

@@ -948,3 +948,7 @@ button.admin-notification{background:none;border:0;padding:0;cursor:pointer;font
 .price-history ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
 .price-history li{display:block;line-height:1.35;overflow-wrap:anywhere}
 .price-history li .muted{display:block}
+
+.admin-refund-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; align-items:end; }
+.admin-refund-form .admin-refund-note { grid-column:1 / -1; }
+.admin-refund-form .error { grid-column:1 / -1; margin:0; }

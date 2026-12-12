@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CLIENT_FOLLOWUP } from '../lib/config'
+import { CLIENT_FOLLOWUP, TRIALS } from '../lib/config'
+import { TrialsDue } from './Trials'
 import { db } from '../lib/db'
 import { fieldTable, offlineOwner } from '../lib/offline'
 import { invoiceSummary } from '../lib/operational-report'
@@ -43,6 +44,7 @@ export function MobileOverview({ version, canUpdateRate = false }: { version: nu
       ? <section className="rate-banner" role="alert"><span>{rateNotice}</span><Link to="/rate">Update rate</Link></section>
       : <section className="rate-banner" role="alert"><span>The exchange rate has expired. Ask an admin to update it.</span></section>)}
     {visitsDue > 0 && <section className="rate-banner" role="status"><span>{visitsDue} {visitsDue === 1 ? 'visit' : 'visits'} due today or overdue.</span><Link to="/?filter=followup">See visits</Link></section>}
+    {TRIALS && <TrialsDue version={version} />}
     <section className="sales-hero"><p>Field workspace</p><strong>Ready for your next visit.</strong><span>Capture once. Keep moving.</span></section>
     {current && state.error && <p role="alert" className="error">{state.error}</p>}
     <div className="dashboard-actions" aria-label="Quick actions">

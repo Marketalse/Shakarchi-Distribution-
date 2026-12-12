@@ -22,3 +22,4 @@ This is a planning baseline. Phase status and approval live in GitHub; an existi
 - [M6 advisor evaluation](Technical/M6-advisor-evaluation.md) · [Current milestone status and priorities](Delivery/Milestone-status-2026-11-22.md)
 
 - [Product images and catalogue card](Technical/Product-images-and-catalogue-card.md)
+- [Returns, trials and refunds: adapted build prompt](Technical/Returns-trials-refunds-build-prompt.md) (owner exception, 10 Dec 2026)

@@ -3,7 +3,9 @@ import {toEnglishDigits} from '../lib/digits'
 import {InvoicePdfActions} from './InvoicePdfActions'
 import {CartDispatchNoteButton} from './DispatchNoteButton'
 import {CreateOrderInvoice,AwaitingInvoices} from './OrderInvoice'
-import {ORDER_SPLIT,CLIENT_FOLLOWUP} from '../lib/config'
+import {TRIALS,ORDER_SPLIT,CLIENT_FOLLOWUP} from '../lib/config'
+import { TrialsPanel } from './Trials'
+import { en } from '../i18n/en'
 import {instagramLink} from '../lib/follow-up'
 import {afterVisitFinished,type FollowUp} from '../lib/visit-reminders'
 import {NextVisitCard} from './NextVisit'
@@ -118,7 +120,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
     if (!outletId || ['Summary','Profile','Survey forms','Payments'].includes(tab) || !supabase) return
     let active = true
     setVisitBusy(true)
-    void openCaptureSession(db,ownerId,outletId,tab === 'Order' ? 'order' : 'survey').then(
+    void openCaptureSession(db,ownerId,outletId,tab === 'Order' || tab === 'Trial' ? 'order' : 'survey').then(
       session => { if (active) { setVisitId(session.id); setStaleSince(new Date(session.opened_at).toDateString()===new Date().toDateString()?'':session.opened_at); setVisitError(''); setVisitBusy(false) } },
       error => { if (active) { setVisitError(message(error)); setVisitBusy(false) } },
     )
@@ -157,6 +159,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
           {tab:'Summary',label:'Summary',icon:'home'},
           {tab:'Payments',label:'Payments',icon:'wallet'},
           {tab:'Survey forms',label:'Surveys',icon:'chart'},
+          ...(TRIALS?[{tab:'Trial',label:en.trials.tab,icon:'cart'}]:[]),
         ].map(action=><button key={action.tab} type="button" aria-label={action.label} aria-pressed={tab===action.tab} onClick={()=>setTab(action.tab)}>
           <MobileIcon name={action.icon} size={22}/><span>{action.label}</span>
         </button>)}
@@ -169,6 +172,8 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
       {tab === 'Survey forms' && <><DynamicSurvey outletId={outletId} ownerId={ownerId} onChanged={onCaptureChanged} onSyncRequested={onSyncRequested} onFinished={id => void checkFollowUp(id)} /></>}
       {tab === 'Summary' && <>{ORDER_SPLIT&&<AwaitingInvoices retail={retail} revision={revision}/>}<VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')}/><details className="retail-disclosure"><summary>Store details & full invoice history <span>⌄</span></summary><Summary key={version+':'+revision} retail={retail} revision={revision}/><Link className="button" to={'/admin/clients/'+retail.id}>Edit client profile</Link></details></>}
       {tab === 'Payments' && <VisitWorkspace retail={retail} ownerId={ownerId} version={version+revision} onOrder={()=>setTab('Order')} onSurvey={()=>setTab('Survey forms')} paymentsOnly/>}
+      {TRIALS && tab === 'Trial' && visitId && !visitBusy && !visitError && <><TrialsPanel outletId={outletId} visitId={visitId} version={version+revision} onSaved={onCaptureChanged}/><button onClick={() => void finishVisit()}>Finish this visit</button></>}
+      {tab === 'Trial' && visitError && <p className="error" role="alert">{visitError}</p>}
       {tab === 'Order' && visitBusy && <p role="status">Loading visit…</p>}
       {tab === 'Order' && visitError && <p className="error" role="alert">{visitError}</p>}
       {tab === 'Order' && visitId && !visitBusy && !visitError && staleSince && staleOk!==visitId && <section className="card visit-stale" role="alert"><h2>Unfinished visit</h2><p>You have an unfinished visit with {retail.retail_name} from {new Date(staleSince).toLocaleDateString()}. Continue it, or finish it and start a new one.</p><button className="primary" onClick={()=>setStaleOk(visitId)}>Continue this visit</button><button onClick={()=>void finishVisit()}>Finish it and start new</button></section>}
@@ -450,7 +455,7 @@ export function Dashboard({ version = 0 }: { version?: number }) {
       supabase.from('outlets').select('id', { count: 'exact', head: true }),
       rows<Balance>('solo_invoice_balances', 'id,invoice_no,outlet_id,total,collected,outstanding,overpayment,due_date,payment_status,recipient_snapshot'),
       rows<SkuSales>('basic_sku_sales', 'id,brand,sku,total'),
-      rows<CashEntry>('payments', 'id,order_id,amount'),
+      rows<CashEntry>('payments', 'id,order_id,amount,entry_type'),
       rows<Reminder>('collection_reminders', 'order_id,status,scheduled_at', undefined, 'order_id'),
       rows<{id:string;version:number;exchange_rate_used:string;rate_source:string;valid_until:string}>('fx_rate_versions','id,version,exchange_rate_used,rate_source,valid_until'),
       rows<Invoice>('basic_invoice_totals','id,total,investment,payment_status'),

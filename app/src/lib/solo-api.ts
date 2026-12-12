@@ -4,6 +4,7 @@ import {verifySyncOwner} from './sync-access'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { db } from './db'
 import { sendCommand } from './commands'
+import type { LeaveRequest, SettleRequest } from './trials'
 
 /** Decimal strings preserve PostgreSQL numeric precision across the API boundary. */
 export type Usd = string
@@ -32,6 +33,11 @@ export type CollectionRequest = {
   method: 'cash' | 'transfer'
   receipt_id?: string
   reason?: string
+}
+
+export type RefundRequest = {
+  currency: 'USD'; outlet_id: string; amount: Usd; method: 'cash' | 'transfer'; note: string
+  settlement_currency: 'USD' | 'IQD'; rate_version_id?: string
 }
 
 /** Persist this operation before sending. Retry the same object after transport errors. */
@@ -64,6 +70,11 @@ export function soloApi(client: SupabaseClient) {
       call<{ solo_order_id: string; order_no: number; total: number }>('submit_solo_order', command),
     invoiceOrder: (command: Operation<{ solo_order_id: string; terms_days: number }>) =>
       call<{ order_id: string; invoice_no: number; solo_order_id: string }>('invoice_solo_order', command),
+    leaveTrial: (command: Operation<LeaveRequest>) => call<{ trial_id: string }>('leave_trial', command),
+    settleTrial: (command: Operation<SettleRequest>) => call<{ trial_id: string; order_id: string | null }>('settle_trial', command),
+    cancelTrial: (command: Operation<{ trial_id: string }>) => call<{ trial_id: string }>('cancel_trial', command),
+    createRefund: (command: Operation<RefundRequest>) => call<{ amount: number; local_amount: number | null }>('create_refund', command),
+    markPaymentCleared: (command: Operation<{ payment_id: string }>) => call<{ payment_id: string }>('mark_payment_cleared', command),
     postCollection: (command: Operation<CollectionRequest>) =>
       call<{ order_id: string; entry_id: string | null }>('post_solo_collection', command),
     rescheduleReminder: (command: Operation<{ order_id: string; scheduled_at: string }>) =>
