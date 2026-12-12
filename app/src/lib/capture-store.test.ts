@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach,describe,expect,it } from 'vitest'
 import { LocalDb } from './db'
+import { sendCommand } from './commands'
 import { stageSurveyPhoto } from './attachments'
 import { bindWorkspaceOwner,markOrderTaken,openCaptureSession,newSurveyDraft,saveSurveyDraft,queueSurveyDraft,flushCapture,requestCaptureFinish,type CaptureRemote } from './capture-store'
 
@@ -125,6 +126,13 @@ describe('one order per visit',()=>{
     await markOrderTaken(db,first.id)
     expect((await db.capture_sessions.get(first.id))?.finish_requested).toBe(true)
     expect((await openCaptureSession(db,'owner','client','survey')).id).not.toBe(first.id)
+  })
+  it('finishes the visit when a queued order uploads in the background',async()=>{
+    const db=create();await bindWorkspaceOwner(db,'owner')
+    const visit=await openCaptureSession(db,'owner','client','order')
+    await db.capture_sessions.update(visit.id,{server_visit_id:'server-visit'})
+    await sendCommand(db,'owner','submit_solo_order',crypto.randomUUID(),{visit_id:visit.id},async()=>({order_no:1}))
+    expect((await db.capture_sessions.get(visit.id))?.finish_requested).toBe(true)
   })
   it('keeps the visit open after an order while a survey is half filled',async()=>{
     const {db,visit,draft}=await prepared()

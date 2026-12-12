@@ -152,7 +152,7 @@ export function RetailDetail({ version, ownerId, onCaptureChanged, onSyncRequest
     String(outletId) + ':' + version + ':' + revision,
     String(outletId),
   )
-  const orderConfirmed=useCallback((invoice:{order_id:string;invoice_no:number})=>{setConfirmation({id:invoice.order_id,number:invoice.invoice_no});setRevision(n=>n+1);setTab('Summary');setSurveyPrompt(!ORDER_SPLIT);if(visitId){setVisitId('');void checkFollowUp(visitId)}},[visitId])
+  const orderConfirmed=useCallback((invoice:{order_id:string;invoice_no:number})=>{setConfirmation({id:invoice.order_id,number:invoice.invoice_no});setRevision(n=>n+1);setTab('Summary');setSurveyPrompt(!ORDER_SPLIT);setVisitId('')},[])
   if (!outletId || !retail) return <main><Link to="/">Retail list</Link><p>Retail details are unavailable.</p></main>
 
   return (

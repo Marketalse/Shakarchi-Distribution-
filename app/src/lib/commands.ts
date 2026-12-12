@@ -1,4 +1,5 @@
 import type { LocalDb } from './db'
+import { markOrderTaken } from './capture-store'
 
 export type PendingCommand = {
   id: string; owner_id: string; rpc: string; request: unknown
@@ -36,6 +37,9 @@ export async function sendCommand(db: LocalDb, ownerId: string, rpc: string, id:
       await db.commands.delete(command.id)
       await db.attachments.delete(command.id)
     })
+    // An accepted order ends its visit, whether it was sent from the screen or uploaded later.
+    const orderVisit=rpc==='submit_solo_order'||rpc==='issue_solo_invoice_v2' ? (command.request as {visit_id?:string}).visit_id : undefined
+    if(orderVisit)await markOrderTaken(db,orderVisit).catch(()=>{/* The order is saved; the visit bar still offers Finish. */})
     return result
   } catch (failure) {
     await db.commands.update(command.id, { attempts: command.attempts + 1, last_error: failure instanceof Error ? failure.message : String(failure), rejected: /^(P000[12]|22|23|42501|55000)/.test((failure as {code?:string}).code??'') })
