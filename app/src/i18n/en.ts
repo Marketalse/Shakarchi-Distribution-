@@ -67,5 +67,17 @@ export const en = {
     packs: (n: number) => `${n} Pack`, less: (name: string) => 'Decrease ' + name, more: (name: string) => 'Increase ' + name,
     badAmount: 'Enter a positive amount.', tooMuch: 'The amount collected is more than the amount to collect.', noRate: 'No valid exchange rate. Update the rate, or enter USD.',
   },
+  refunds: {
+    title: 'Refunds', intro: 'Money held for shops. Recording a refund here moves no money: hand it over or transfer it yourself.',
+    dueTitle: 'Unused credit', none: 'No shop has unused credit.', unused: 'Unused', canRefund: 'Can refund', client: 'Client',
+    heldWhy: 'Held until the transfer clears or the trial is settled.', record: 'Record refund', close: 'Close', saving: 'Saving…',
+    amount: 'Amount (USD)', paidIn: 'Paid in', method: 'Method', cash: 'Cash', transfer: 'Transfer', note: 'Note (required)',
+    needNote: 'Write a note saying why.', badAmount: (max: string) => `Enter an amount up to ${max}.`,
+    confirm: (amount: string) => `Record a refund of ${amount}? This cannot be edited or deleted.`,
+    recorded: (amount: string) => `Refund of ${amount} recorded.`,
+    recordedIqd: (amount: string, local: string) => `Refund of ${amount} recorded. Hand over ${local} IQD.`,
+    waitingTitle: 'Transfers waiting to clear', noneWaiting: 'No transfer deposit is waiting.', markCleared: 'Mark cleared',
+    confirmClear: (amount: string) => `Has the transfer of ${amount} arrived? This cannot be undone.`, cleared: 'Marked cleared.',
+  },
 }
 export type Strings = typeof en

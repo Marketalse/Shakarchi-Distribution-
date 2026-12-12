@@ -43,3 +43,11 @@ Draft with passing disposable tests; live dry run and owner approval pending. Sp
 - 027 (still unapplied) gained `trial_lines.unit_cost`.
 - Phone: Trial tab and "Trials due today" Home card behind `VITE_TRIALS=true`; keep it off until 027 and 028 are live. Queued trial requests are shown from the offline queue; no new local table.
 - Tests: `supabase/tests/solo-integration.mjs`, `supabase/tests/028_trial_functions_check.sql`, `app/src/lib/trials.test.ts`; rollback `supabase/rollbacks/028_trial_functions.sql`; live runner `Work/live-028.sh dry`.
+
+## Migration 029 — refunds (12 December 2026, not applied)
+
+- `create_refund` (owner only, idempotent): up to the shop's cleared unused credit, oldest source first, one negative payment row per source, note required. Dinar refunds use the deposit's own rate and must fit within one source.
+- `mark_payment_cleared`: a transfer deposit becomes refundable. `v_credit_sources` shows what is unused per deposit or credit note; a deposit securing an open trial is held.
+- `v_customer_unused_credit` keeps its columns and now holds back only the unused part of held sources.
+- Admin "Refunds" page behind `VITE_TRIALS=true`. Recording a refund moves no money. Step 4 note: the credit-note knock-off must subtract refunds, because `allocation_guard` caps allocations only.
+- Tests: `supabase/tests/solo-integration.mjs`, `029_refunds_check.sql`; rollback `supabase/rollbacks/029_refunds.sql`; live runner `Work/live-029.sh dry` (after 028).

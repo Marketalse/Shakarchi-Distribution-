@@ -15,6 +15,8 @@ import {PAGE_SIZES, pageSlice, activeSwitchRequest} from '../lib/catalog-display
 import {operation, soloApi} from '../lib/solo-api';
 import {AdminNotifications} from './AdminNotifications'
 import {AdminAwaiting} from './AdminAwaiting';
+import {AdminRefunds} from './AdminRefunds';
+import {TRIALS} from '../lib/config';
 import {discardRejectedCommand, DISCARDABLE_EXCLUDES, type PendingCommand} from '../lib/commands';
 import {clientPaymentStatus} from '../lib/invoice-display';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -66,6 +68,7 @@ const descriptions: Record<string, [string, string]> = {
   awaiting: ['Awaiting invoice', 'Turn field orders into invoices.'],
   orders: ['Orders & invoices', 'Review invoices and collection balances.'],
   collections: ['Collections', 'A focused workspace for payment follow-up.'],
+  refunds: ['Refunds', 'Unused credit and transfer deposits.'],
   catalog: ['Catalog', 'Your existing product and brand records.'],
   'survey-lab': ['Survey Build Lab', 'Build, preview and publish surveys, and review responses.'],
   imports: ['Bulk import', 'Add many brands, products or competitor price notes at once from a JSON file. Check the preview before applying.'],
@@ -821,6 +824,7 @@ export function AdminWorkspace({
     <Route path="orders" element={<InvoiceRegister />} />
 <Route path="awaiting" element={<AdminAwaiting />} />
 <Route path="collections" element={<Collections />} />
+{TRIALS&&<Route path="refunds" element={<AdminRefunds />} />}
 <Route path="advisor" element={<AdminAdvisor />} />
 <Route path="catalog" element={<Catalog />} />
 <Route path="catalog/new" element={<ProductEditor />} />

@@ -35,6 +35,11 @@ export type CollectionRequest = {
   reason?: string
 }
 
+export type RefundRequest = {
+  currency: 'USD'; outlet_id: string; amount: Usd; method: 'cash' | 'transfer'; note: string
+  settlement_currency: 'USD' | 'IQD'; rate_version_id?: string
+}
+
 /** Persist this operation before sending. Retry the same object after transport errors. */
 export function operation<T>(request: T): Operation<T> {
   return { id: crypto.randomUUID(), request: structuredClone(request) }
@@ -68,6 +73,8 @@ export function soloApi(client: SupabaseClient) {
     leaveTrial: (command: Operation<LeaveRequest>) => call<{ trial_id: string }>('leave_trial', command),
     settleTrial: (command: Operation<SettleRequest>) => call<{ trial_id: string; order_id: string | null }>('settle_trial', command),
     cancelTrial: (command: Operation<{ trial_id: string }>) => call<{ trial_id: string }>('cancel_trial', command),
+    createRefund: (command: Operation<RefundRequest>) => call<{ amount: number; local_amount: number | null }>('create_refund', command),
+    markPaymentCleared: (command: Operation<{ payment_id: string }>) => call<{ payment_id: string }>('mark_payment_cleared', command),
     postCollection: (command: Operation<CollectionRequest>) =>
       call<{ order_id: string; entry_id: string | null }>('post_solo_collection', command),
     rescheduleReminder: (command: Operation<{ order_id: string; scheduled_at: string }>) =>

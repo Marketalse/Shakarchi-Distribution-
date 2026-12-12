@@ -798,4 +798,67 @@ assert.ok((await count('trials'))>0);
 await usdDb.exec(await readFile(root+'028_trial_functions.sql','utf8'));
 console.log('PASS · 028 trial functions: no revenue before settlement · deposit 0/75/150 · nothing kept · IQD snapshot · pass-on cap · cancel · replay · atomic refusal · invoice_solo_order unchanged · owner only · rollback.');
 
+// ---------- 029 refunds (step 3) ----------
+{
+await usdDb.exec(await readFile(root+'029_refunds.sql','utf8'));
+await usdDb.exec('delete from wsd_private.solo_owner');await usdDb.query('insert into wsd_private.solo_owner(profile_id) values($1)',[owner]);
+await usdDb.query('update products set selling_price=10,items_per_half_pack=1 where id=$1',[sku]);
+const f1=await shop('Refund 150'),f2=await shop('Refund held'),f3=await shop('Refund dinar'),f4=await shop('Refund none');
+await as(owner);
+const credit=async o=>{const r=await view('v_customer_unused_credit',o);return r?[Number(r.unused_credit),Number(r.refundable_credit)]:[0,0]};
+const giveBack=(o,amount,extra={},op=id())=>usdRpc('create_refund',op,{currency:'USD',outlet_id:o,amount,method:'cash',note:'synthetic',...extra});
+// $150 deposit, $100 kept: $50 refundable, $51 is not.
+const a=await leave(f1,15,{deposit:cash('150')});
+await assert.rejects(giveBack(f1,'1'),/exceeds the cleared/); // secures an open trial
+await settleRpc(a.op,10);
+assert.deepEqual(await credit(f1),[50,50]);
+await assert.rejects(giveBack(f1,'51'),/exceeds the cleared/);
+for(const bad of ['0','-1','1.005',null])await assert.rejects(giveBack(f1,bad),/refund amount/);
+await assert.rejects(giveBack(f1,'50',{note:'  '}),/note are required/);
+const rop=id();await giveBack(f1,'50',{},rop);await giveBack(f1,'50',{},rop);
+assert.deepEqual(await credit(f1),[0,0]);
+assert.deepEqual((await usdDb.query("select amount,order_id,entry_type from payments where operation_id=$1",[rop])).rows.map(r=>[Number(r.amount),r.order_id,r.entry_type]),[[-50,null,'refund']]);
+await assert.rejects(giveBack(f1,'50',{},id()),/exceeds the cleared/);
+assert.equal(Number((await view('v_customer_balance',f1)).net),0);
+// Uncleared transfer is held. Cash on another cancelled trial stays refundable beside it, even when the transfer was applied.
+const b=await leave(f2,15,{deposit:{amount:'100',method:'transfer'}});await settleRpc(b.op,10);
+const c=await leave(f2,1,{deposit:cash('20')});await usdRpc('cancel_trial',id(),{trial_id:c.op});
+assert.deepEqual(await credit(f2),[20,20]);
+const d=await leave(f2,1,{deposit:{amount:'30',method:'transfer'}});await usdRpc('cancel_trial',id(),{trial_id:d.op});
+assert.deepEqual(await credit(f2),[50,20]);
+await assert.rejects(giveBack(f2,'21'),/exceeds the cleared/);
+const dep=(await usdDb.query('select id from payments where trial_id=$1',[d.op])).rows[0].id;
+const clear=id();await usdRpc('mark_payment_cleared',clear,{payment_id:dep});await usdRpc('mark_payment_cleared',clear,{payment_id:dep});
+await assert.rejects(usdRpc('mark_payment_cleared',id(),{payment_id:dep}),/Already marked/);
+await assert.rejects(usdRpc('mark_payment_cleared',id(),{payment_id:(await usdDb.query('select id from payments where trial_id=$1',[c.op])).rows[0].id}),/transfer/i);
+assert.deepEqual(await credit(f2),[50,50]);
+// Oldest first, split across two sources.
+const two=id();await giveBack(f2,'45',{},two);
+assert.deepEqual((await usdDb.query('select amount from payments where operation_id=$1 order by amount',[two])).rows.map(r=>Number(r.amount)),[-25,-20]);
+assert.deepEqual(await credit(f2),[5,5]);
+// Dinar goes back at the deposit's own rate, even after the rate changes.
+const e=await leave(f3,1,{deposit:iqd('15000')});await usdRpc('cancel_trial',id(),{trial_id:e.op});
+const e2=await leave(f3,1,{deposit:cash('5')});await usdRpc('cancel_trial',id(),{trial_id:e2.op});
+await usdRpc('publish_solo_fx_rate',id(),{exchange_rate_used:'2000',rate_source:'synthetic',valid_until:new Date(Date.now()+86400000).toISOString()});
+await assert.rejects(giveBack(f3,'20',{settlement_currency:'IQD'}),/at a time/);
+assert.deepEqual(await credit(f3),[20,20]);
+const din=await giveBack(f3,'10',{settlement_currency:'IQD'});assert.equal(Number(din.local_amount),10000);
+assert.deepEqual(await credit(f3),[10,10]);
+await assert.rejects(giveBack(f4,'1'),/exceeds the cleared/);
+await usdDb.exec("select set_config('request.jwt.claim.sub','"+other+"',false)");
+await assert.rejects(giveBack(f2,'1'),/Owner access/);
+await assert.rejects(usdRpc('mark_payment_cleared',id(),{payment_id:dep}),/Owner access/);
+assert.equal((await usdDb.query('select count(*)::int as n from v_credit_sources')).rows[0].n,0);
+await usdDb.exec('reset role;set role anon');
+await assert.rejects(giveBack(f2,'1'),/permission denied/);
+await assert.rejects(usdDb.query('select * from v_credit_sources'),/permission denied/);
+await usdDb.exec('reset role');
+await usdDb.exec(await readFile(fileURLToPath(new URL('./029_refunds_check.sql',import.meta.url)),'utf8'));
+await usdDb.exec(await readFile(fileURLToPath(new URL('../rollbacks/029_refunds.sql',import.meta.url)),'utf8'));
+assert.equal((await usdDb.query("select count(*)::int as n from pg_proc where proname in ('create_refund','mark_payment_cleared')")).rows[0].n,0);
+assert.ok((await count("payments where entry_type='refund' and order_id is null"))>0);
+await usdDb.exec(await readFile(root+'029_refunds.sql','utf8'));
+console.log('PASS · 029 refunds: capped at cleared unused credit · open-trial and uncleared transfer held · oldest first · dinar at the deposit rate · replay · owner only · rollback.');
+}
+
 await usdDb.close()
