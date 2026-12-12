@@ -33,6 +33,7 @@ create table public.trial_lines (
   product_id uuid not null references public.products(id),
   qty_left integer not null check (qty_left>0),
   unit_price numeric(14,2) not null check (unit_price>=0),
+  unit_cost numeric(14,2),                              -- locked with the price, for the invoice's gross profit
   product_snapshot jsonb,
   qty_kept integer check (qty_kept>=0),                 -- both written once, at settlement
   qty_returned_sealed integer check (qty_returned_sealed>=0),
@@ -51,8 +52,8 @@ begin
       raise exception 'This trial is already closed' using errcode='55000'; end if;
     if tg_op='INSERT' then return new; end if;
     if old.qty_kept is not null or new.qty_kept is null
-       or (new.id,new.trial_id,new.product_id,new.qty_left,new.unit_price,new.product_snapshot)
-          is distinct from (old.id,old.trial_id,old.product_id,old.qty_left,old.unit_price,old.product_snapshot) then
+       or (new.id,new.trial_id,new.product_id,new.qty_left,new.unit_price,new.unit_cost,new.product_snapshot)
+          is distinct from (old.id,old.trial_id,old.product_id,old.qty_left,old.unit_price,old.unit_cost,old.product_snapshot) then
       raise exception 'A trial line is filled once, at settlement' using errcode='55000'; end if;
     return new;
   end if;

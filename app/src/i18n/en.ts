@@ -52,5 +52,20 @@ export const en = {
     comingSoon: 'This step is built next.',
     lastVisits: 'Recent visits',
   },
+  trials: {
+    tab: 'Trial', leaveTitle: 'Leave stock on trial', leaveHelp: 'No invoice now. The shop is counted again in 4 days.', leave: 'Leave on trial',
+    stockFrom: 'Stock', newStock: 'New stock', returnedFrom: (shop: string, date: string) => `Returned by ${shop}, left ${date}`,
+    search: 'Find a product', deposit: 'Deposit paid now (optional)', currency: 'Currency', method: 'Method', cash: 'Cash', transfer: 'Transfer',
+    count: 'Count and settle', countHelp: 'Enter what the shop keeps. The rest comes back sealed.', kept: 'Kept', left: 'Left', returned: 'Back',
+    preview: 'Estimate', invoiceTotal: 'Invoice total', depositUsed: 'Deposit used', toCollect: 'To collect', creditLeft: 'Credit left',
+    previewNote: 'Estimate. The invoice figures are calculated when it is saved online.',
+    terms: 'Payment terms', cashToday: 'Cash — due today', credit: (days: number) => `Credit — ${days} days`, collected: 'Collected now',
+    settle: 'Settle trial', close: 'Close', cancel: 'Cancel trial', confirmCancel: 'Cancel this trial? Use this only for a wrong entry. Any deposit stays as the client\'s credit.',
+    saving: 'Saving…', saved: 'Saved.', settled: 'Trial settled.', cancelled: 'Trial cancelled.', queued: 'Saved on this device. It will upload automatically when connected.',
+    waiting: 'Waiting to upload', loading: 'Loading trials…', leftOn: (date: string) => `Left ${date}`, dueOn: (date: string) => `Due ${date}`,
+    depositHeld: 'Deposit held', dueTitle: 'Trials due today', client: 'Client',
+    packs: (n: number) => `${n} Pack`, less: (name: string) => 'Decrease ' + name, more: (name: string) => 'Increase ' + name,
+    badAmount: 'Enter a positive amount.', tooMuch: 'The amount collected is more than the amount to collect.', noRate: 'No valid exchange rate. Update the rate, or enter USD.',
+  },
 }
 export type Strings = typeof en

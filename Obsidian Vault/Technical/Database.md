@@ -35,3 +35,11 @@ Draft with passing disposable tests; live dry run and owner approval pending. Sp
 - `solo_invoice_balances` keeps its columns; `outstanding`, `overpayment` and `payment_status` now count applied credit as well as cash. With no allocations the numbers are identical (tested).
 - New views: `v_customer_unused_credit` (unused and refundable credit; held transfers are not refundable), `v_customer_balance` (invoiced, collected, owed, unused credit, net), `v_trials_due` (Baghdad date), `v_trial_sell_through`.
 - Tests: `supabase/tests/solo-integration.mjs` (PGlite) and the rolled-back live script `supabase/tests/027_returns_trials_refunds_check.sql`; rollback `supabase/rollbacks/027_returns_trials_refunds.sql`; live runner `Work/live-027.sh dry`.
+
+## Migration 028 — trial functions (12 December 2026, not applied)
+
+- `leave_trial`, `settle_trial`, `cancel_trial`: owner-only, idempotent by operation id. A trial's id is its operation id. Leaving stock creates no invoice; settlement invoices only what was kept, applies the trial's deposits and records any cash in one transaction. It never pays money out.
+- `invoice_solo_order` now shares `wsd_private.create_invoice` with settlement; behaviour unchanged.
+- 027 (still unapplied) gained `trial_lines.unit_cost`.
+- Phone: Trial tab and "Trials due today" Home card behind `VITE_TRIALS=true`; keep it off until 027 and 028 are live. Queued trial requests are shown from the offline queue; no new local table.
+- Tests: `supabase/tests/solo-integration.mjs`, `supabase/tests/028_trial_functions_check.sql`, `app/src/lib/trials.test.ts`; rollback `supabase/rollbacks/028_trial_functions.sql`; live runner `Work/live-028.sh dry`.

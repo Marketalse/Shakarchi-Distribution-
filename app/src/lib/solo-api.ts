@@ -4,6 +4,7 @@ import {verifySyncOwner} from './sync-access'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { db } from './db'
 import { sendCommand } from './commands'
+import type { LeaveRequest, SettleRequest } from './trials'
 
 /** Decimal strings preserve PostgreSQL numeric precision across the API boundary. */
 export type Usd = string
@@ -64,6 +65,9 @@ export function soloApi(client: SupabaseClient) {
       call<{ solo_order_id: string; order_no: number; total: number }>('submit_solo_order', command),
     invoiceOrder: (command: Operation<{ solo_order_id: string; terms_days: number }>) =>
       call<{ order_id: string; invoice_no: number; solo_order_id: string }>('invoice_solo_order', command),
+    leaveTrial: (command: Operation<LeaveRequest>) => call<{ trial_id: string }>('leave_trial', command),
+    settleTrial: (command: Operation<SettleRequest>) => call<{ trial_id: string; order_id: string | null }>('settle_trial', command),
+    cancelTrial: (command: Operation<{ trial_id: string }>) => call<{ trial_id: string }>('cancel_trial', command),
     postCollection: (command: Operation<CollectionRequest>) =>
       call<{ order_id: string; entry_id: string | null }>('post_solo_collection', command),
     rescheduleReminder: (command: Operation<{ order_id: string; scheduled_at: string }>) =>

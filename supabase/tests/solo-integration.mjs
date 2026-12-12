@@ -686,4 +686,116 @@ assert.equal((await usdDb.query("select count(*)::int as n from information_sche
 await usdDb.exec(await readFile(fileURLToPath(new URL('./027_returns_trials_refunds_check.sql',import.meta.url)),'utf8')); // the live check script runs here too, rolled back
 console.log('PASS · 027 trials/returns/credit: trial creates no revenue · kept+returned=left · deposit 0/75/150 balances · credit note 35 vs 20 · held transfer · refund shape · allocation caps and corrections · append-only · owner-only access · rollback.');
 
+// ---------- 028 trial functions (step 2): leave, settle, pass on, cancel ----------
+await usdDb.exec('reset role');
+await usdDb.exec(await readFile(root+'028_trial_functions.sql','utf8'));
+await usdDb.query('update products set selling_price=10,items_per_half_pack=1 where id=$1',[sku]); // so one half pack is 10.00
+const ipb=(await usdDb.query('select packs_per_box from products where id=$1',[sku])).rows[0].packs_per_box;
+const as=async who=>usdDb.exec("set role authenticated;select set_config('request.jwt.claim.sub','"+who+"',false)");
+const item=(n,extra={})=>({sku_id:sku,half_packs:n,price:'10',items_per_half_pack:1,...extra});
+const leave=(o,n,extra={},op=id())=>usdRpc('leave_trial',op,{currency:'USD',outlet_id:o,items:[item(n)],...extra}).then(r=>({...r,op}));
+const settleReq=(t,kept,extra={})=>({currency:'USD',trial_id:t,lines:[{sku_id:sku,kept}],...extra});
+const settleRpc=(t,kept,extra={},op=id())=>usdRpc('settle_trial',op,settleReq(t,kept,extra));
+const cash=amount=>({amount,method:'cash'});
+const count=async t=>(await usdDb.query('select count(*)::int as n from '+t)).rows[0].n;
+
+// invoice_solo_order behaves as before after its header insert moved into the shared helper.
+const s1=await shop('Regress');
+await as(owner);
+const ro=id();
+await usdRpc('submit_solo_order',ro,{contract_version:2,currency:'USD',outlet_id:s1,items:[{sku_id:sku,quantity:5,price:'10',uom:'pack',items_per_half_pack:1,packs_per_box:ipb}]});
+await assert.rejects(usdRpc('invoice_solo_order',id(),{solo_order_id:ro,terms_days:3}),/4 to 10/);
+const ri=id(),made=await usdRpc('invoice_solo_order',ri,{solo_order_id:ro,terms_days:7});
+assert.equal(made.order_id,ri);
+const head=(await usdDb.query("select payment_type,visit_id,due_date-((now() at time zone 'Asia/Baghdad')::date) as days from orders where id=$1",[ri])).rows[0];
+assert.deepEqual([head.payment_type,head.visit_id,head.days],['credit',null,7]);
+assert.equal(Number((await usdDb.query('select outstanding from solo_invoice_balances where id=$1',[ri])).rows[0].outstanding),100);
+assert.equal((await usdDb.query('select status from collection_reminders where order_id=$1',[ri])).rows[0].status,'pending');
+
+// Leave 15 half packs: due in 4 days, no invoice, nothing owed. Replay is the same trial; a changed replay is refused.
+await usdDb.exec('reset role');const s2=await shop('No deposit');await as(owner);
+const orders0=await count('orders'),t1=id(),first=await leave(s2,15,{},t1);
+assert.equal(first.trial_id,t1);assert.equal(await count('orders'),orders0);
+assert.equal((await usdDb.query("select due_date-start_date as d from trials where id=$1",[t1])).rows[0].d,4);
+assert.equal(Number((await view('v_customer_balance',s2)).owed),0);
+assert.deepEqual(await leave(s2,15,{},t1),first);
+await assert.rejects(leave(s2,14,{},t1),/different payload/);
+await assert.rejects(leave(s2,0),/price or quantity/);
+await assert.rejects(leave(s2,1.5),/price or quantity|invalid input/);
+await assert.rejects(leave(s2,1,{items:[item(1,{price:'9'})]}),/price or quantity/);
+await assert.rejects(leave(s2,1,{items:[item(1),item(2)]}),/Duplicate SKU/);
+await assert.rejects(leave(s2,1,{items:[]}),/1 to 100/);
+await assert.rejects(leave(s2,1,{parent_trial_id:t1}),/settled trial/);
+
+// Settle: a refused settlement leaves the trial untouched.
+await assert.rejects(settleRpc(t1,16),/from 0 to the 15/);
+await assert.rejects(usdRpc('settle_trial',id(),{currency:'USD',trial_id:t1,lines:[]}),/Count every product/);
+await assert.rejects(settleRpc(t1,10,{terms_days:3}),/4 to 10/);
+assert.equal((await usdDb.query('select status from trials where id=$1',[t1])).rows[0].status,'open');
+assert.equal((await usdDb.query('select qty_kept from trial_lines where trial_id=$1',[t1])).rows[0].qty_kept,null);
+// Example 1: no deposit, keep 10 -> invoice 100.00, collect 100.00.
+const op1=id(),r1=await settleRpc(t1,10,{collect:cash('100')},op1);
+assert.deepEqual([r1.invoice_total,r1.deposit_applied,r1.collected,r1.still_owed,r1.unused_credit].map(Number),[100,0,100,0,0]);
+assert.deepEqual(await settleRpc(t1,10,{collect:cash('100')},op1),r1);
+await assert.rejects(settleRpc(t1,10),/already closed/);
+await assert.rejects(usdRpc('cancel_trial',id(),{trial_id:t1}),/already closed/);
+const line1=(await usdDb.query('select quantity,unit_price,product_snapshot from order_lines where order_id=$1',[r1.order_id])).rows;
+assert.equal(line1.length,1);assert.equal(line1[0].quantity,10);assert.equal(line1[0].product_snapshot.selected_quantity,5);
+assert.equal((await usdDb.query('select qty_returned_sealed from trial_lines where trial_id=$1',[t1])).rows[0].qty_returned_sealed,5);
+assert.equal((await usdDb.query('select visit_id from orders where id=$1',[r1.order_id])).rows[0].visit_id,null);
+assert.equal((await usdDb.query('select settled_order_id from trials where id=$1',[t1])).rows[0].settled_order_id,r1.order_id);
+
+// Example 2: deposit 75.00, collect 25.00.
+await usdDb.exec('reset role');const s3=await shop('Dep 75'),s4=await shop('Dep 150'),s5=await shop('Kept none'),s6=await shop('Local'),s7=await shop('Pass on');await as(owner);
+const d75=await leave(s3,15,{deposit:cash('75')});assert.equal(Number(d75.deposit),75);
+assert.equal(Number((await view('v_customer_unused_credit',s3)).unused_credit),75);
+const r2=await settleRpc(d75.op,10,{collect:cash('25')});
+assert.deepEqual([r2.deposit_applied,r2.collected,r2.still_owed,r2.unused_credit].map(Number),[75,25,0,0]);
+// Example 3: deposit 150.00 -> nothing to collect, 50.00 stays as credit (refund is a later, separate step).
+const d150=await leave(s4,15,{deposit:cash('150')});
+await assert.rejects(settleRpc(d150.op,10,{collect:cash('10')}),/exceeds outstanding/);
+const r3=await settleRpc(d150.op,10);
+assert.deepEqual([r3.invoice_total,r3.deposit_applied,r3.collected,r3.still_owed,r3.unused_credit].map(Number),[100,100,0,0,50]);
+// Nothing kept: no invoice, the deposit is all credit.
+const none=await leave(s5,15,{deposit:{amount:'30',method:'transfer'}});
+await assert.rejects(settleRpc(none.op,0,{collect:cash('1')}),/Nothing was kept/);
+const r4=await settleRpc(none.op,0);assert.equal(r4.order_id,null);assert.equal(Number(r4.unused_credit),30);
+assert.equal(Number((await view('v_customer_unused_credit',s5)).refundable_credit),0); // transfer not cleared yet
+// IQD cash at the manual rate is stored as USD with its snapshot.
+const rateId=id();
+await usdRpc('publish_solo_fx_rate',rateId,{exchange_rate_used:'1000',rate_source:'synthetic',valid_until:new Date(Date.now()+86400000).toISOString()});
+const iqd=(n,extra={})=>({settlement_currency:'IQD',source_amount:n,rate_version_id:rateId,method:'cash',...extra});
+await assert.rejects(leave(s6,15,{deposit:iqd('75000',{amount:'74.00'})}),/differs/);
+await assert.rejects(leave(s6,15,{deposit:iqd('75000',{rate_version_id:id()})}),/Rate changed/);
+const local=await leave(s6,15,{deposit:iqd('75000')});assert.equal(Number(local.deposit),75);
+const r5=await settleRpc(local.op,10,{collect:iqd('25000')});assert.deepEqual([r5.deposit_applied,r5.collected,r5.still_owed].map(Number),[75,25,0]);
+assert.deepEqual((await usdDb.query('select source_amount,usd_amount from payment_fx_snapshots where operation_id=$1',[local.op])).rows.map(r=>[Number(r.source_amount),Number(r.usd_amount)]),[[75000,75]]);
+
+// Pass on: only what came back, only once; cancelling frees it again.
+const passed=await leave(s7,5,{parent_trial_id:t1});
+assert.equal((await usdDb.query('select parent_trial_id from trials where id=$1',[passed.op])).rows[0].parent_trial_id,t1);
+await assert.rejects(leave(s7,1,{parent_trial_id:t1}),/left to pass on/);
+await usdRpc('cancel_trial',id(),{trial_id:passed.op});
+await assert.rejects(settleRpc(passed.op,0),/already closed/);
+await assert.rejects(leave(s7,6,{parent_trial_id:t1}),/More than the 5/);
+await leave(s7,5,{parent_trial_id:t1});
+
+// The trial belongs to the visit that left it.
+const tv=id();await leave(s7,1,{visit_id:tv});
+assert.equal((await usdDb.query('select outlet_id from visits where id=$1',[tv])).rows[0].outlet_id,s7);
+await usdRpc('finish_solo_visit',id(),{visit_id:tv});
+
+await usdDb.exec("select set_config('request.jwt.claim.sub','"+other+"',false)");
+for(const [fn,req] of [['leave_trial',{currency:'USD',outlet_id:s7,items:[item(1)]}],['settle_trial',settleReq(tv,0)],['cancel_trial',{trial_id:tv}]])await assert.rejects(usdRpc(fn,id(),req),/Owner access/);
+await usdDb.exec('reset role;set role anon');
+await assert.rejects(usdRpc('leave_trial',id(),{currency:'USD',outlet_id:s7,items:[item(1)]}),/permission denied/);
+await usdDb.exec('reset role');
+await usdDb.exec(await readFile(fileURLToPath(new URL('./028_trial_functions_check.sql',import.meta.url)),'utf8'));
+// Rolling 028 back keeps every record; applying it again works.
+await usdDb.exec(await readFile(fileURLToPath(new URL('../rollbacks/028_trial_functions.sql',import.meta.url)),'utf8'));
+assert.equal((await usdDb.query("select count(*)::int as n from pg_proc where proname in ('leave_trial','settle_trial','cancel_trial','create_invoice','trial_money')")).rows[0].n,0);
+assert.ok((await count('trials'))>0);
+await usdDb.exec(await readFile(root+'028_trial_functions.sql','utf8'));
+console.log('PASS · 028 trial functions: no revenue before settlement · deposit 0/75/150 · nothing kept · IQD snapshot · pass-on cap · cancel · replay · atomic refusal · invoice_solo_order unchanged · owner only · rollback.');
+
 await usdDb.close()
