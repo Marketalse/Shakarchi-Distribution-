@@ -368,6 +368,8 @@
 .mobile-shell .share-location { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
 .mobile-shell .share-location-button { display:flex; gap:8px; align-items:center; justify-content:center; background:var(--ink); color:#fff; border:0; border-radius:24px; min-height:44px; padding:10px 16px; font:inherit; cursor:pointer; }
 .mobile-shell .share-location.compact-map .share-location-button { background:transparent; padding:8px; min-width:44px; }
+.mobile-shell .directions-pair { margin-left:auto; display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+.mobile-shell .directions-pair .share-location-button { text-decoration:none; }
 
 /* Next-visit reminders and Instagram link */
 .mobile-shell .client-filter button { white-space:nowrap; }

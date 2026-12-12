@@ -6,7 +6,6 @@ import { offlineOwner } from '../lib/offline'
 import { recentFirst, isRecent, visitDates, RECENT_DAYS } from '../lib/client-list'
 import type { Outlet } from '../lib/types'
 import { MobileIcon } from './MobileIcon'
-import { StoreNavigation } from './StoreNavigation'
 import { CLIENT_FOLLOWUP } from '../lib/config'
 import { openReminders, queueReminder } from '../lib/visit-reminders'
 import { VisitsDue } from './NextVisit'
@@ -85,7 +84,6 @@ export function Outlets({ version }: { version: number }) {
                   {queued.has(o.id) && <span className="tag warn">{t.waitingUpload}</span>}
                 </span>
               </Link>
-              <StoreNavigation retail={o} compact disclosure/>
             </li>
           ))}
         </ul>
