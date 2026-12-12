@@ -455,7 +455,7 @@ export function Dashboard({ version = 0 }: { version?: number }) {
       supabase.from('outlets').select('id', { count: 'exact', head: true }),
       rows<Balance>('solo_invoice_balances', 'id,invoice_no,outlet_id,total,collected,outstanding,overpayment,due_date,payment_status,recipient_snapshot'),
       rows<SkuSales>('basic_sku_sales', 'id,brand,sku,total'),
-      rows<CashEntry>('payments', 'id,order_id,amount'),
+      rows<CashEntry>('payments', 'id,order_id,amount,entry_type'),
       rows<Reminder>('collection_reminders', 'order_id,status,scheduled_at', undefined, 'order_id'),
       rows<{id:string;version:number;exchange_rate_used:string;rate_source:string;valid_until:string}>('fx_rate_versions','id,version,exchange_rate_used,rate_source,valid_until'),
       rows<Invoice>('basic_invoice_totals','id,total,investment,payment_status'),

@@ -1,3 +1,4 @@
+import { isDeposit } from './reporting'
 import { usdAmount, usdCents } from './money'
 import { reportingWindow, inReportingWindow, type ReportingPeriod } from './operational-report'
 
@@ -27,7 +28,7 @@ export function managementReport(data: { clients: Client[]; invoices: Inv[]; cas
   const newClients = hasDates ? data.clients.filter(c => !c.archived_at && inReportingWindow(c.created_at!, range)).length : null
 
   const untouched = data.invoices.filter(i => usdCents(i.outstanding) > 0n && usdCents(i.collected) <= 0n)
-  const loose = data.cash.filter(p => !p.order_id || !ids.has(p.order_id))
+  const loose = data.cash.filter(p => !isDeposit(p) && (!p.order_id || !ids.has(p.order_id)))
 
   const areas = new Map<string, { invoices: number; cents: bigint }>()
   for (const i of sold) {

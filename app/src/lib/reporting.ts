@@ -1,6 +1,8 @@
 import { sumUsd, usdAmount, usdCents } from './money.js'
 export type Balance = { id: string; invoice_no: number; outlet_id: string; total: string | number; collected: string | number; outstanding: string | number; overpayment: string | number; due_date: string | null; payment_status: string; recipient_snapshot?: { name?: string } | null }
-export type CashEntry = { id: string; order_id: string | null; amount: string | number }
+export type CashEntry = { id: string; order_id: string | null; amount: string | number; entry_type?: string }
+/** A trial deposit has no invoice on purpose, so it is not a reconciliation problem. It still counts as cash. */
+export const isDeposit = (p: CashEntry) => p.entry_type === 'deposit'
 export type Reminder = { order_id: string; status: string; scheduled_at: string | null }
 /** Owner rule, 5 Dec 2026: the test outlet marks test data. Matched by name, not by archived, so a real archived client's debt still counts. */
 export const isTestClient = (name: unknown) => typeof name === 'string' && /^\s*zz test\b/i.test(name)
@@ -28,7 +30,7 @@ export function currentReport(invoices: Balance[], cash: CashEntry[], reminders:
     sales: sumUsd(invoices.map(i => i.total)), netCash: sumUsd(cash.map(p => p.amount)),
     outstanding: sumUsd(invoices.map(i => i.outstanding)), overpayment: sumUsd(invoices.map(i => i.overpayment)),
     overdue: sumUsd(overdue.map(i => i.outstanding)), unknownAging: sumUsd(unknown.map(i => i.outstanding)),
-    unallocatedCash: sumUsd(cash.filter(p => !p.order_id || !byInvoice.has(p.order_id)).map(p => p.amount)),
+    unallocatedCash: sumUsd(cash.filter(p => !isDeposit(p) && (!p.order_id || !byInvoice.has(p.order_id))).map(p => p.amount)),
     discrepancy: usdAmount(discrepancy), due,
   }
 }

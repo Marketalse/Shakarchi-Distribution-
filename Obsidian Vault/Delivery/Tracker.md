@@ -73,3 +73,5 @@ GitHub issue pending (create on owner OK; reconcile here). Owner exception to th
 12 December: owner asked for a test copy. `Work/test-copy.sh` (local Docker database, synthetic data, app on http://localhost:5199) written; seed checked against the in-memory suite, script itself not yet run. Live apply: 027 confirmed by owner, 028 confirmation still waiting in the terminal at time of writing.
 
 12 December: owner tried leave and settle on the local test copy (Mac browser) and reported it works. Cut-off currency/method menus on a phone width fixed. Not yet checked on screen: pass-on, cancel, offline use, a real phone.
+
+12 December, release readiness check: not ready yet. 028 not applied; branch is 21 commits behind origin/main with a conflict in navigation.ts; an older staged navigation.ts change would remove the Waze store name; VITE_TRIALS not set on Vercel; no refund screen (step 3). Found and fixed: a trial deposit would have raised a permanent reconciliation warning in admin (338 tests, both builds pass; not committed).
