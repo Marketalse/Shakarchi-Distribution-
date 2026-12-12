@@ -1,7 +1,8 @@
 import {toEnglishDigits} from '../lib/digits'
 import {ProductImageEditor} from './ProductImageEditor';
 import {RetailTag} from './RetailTag'
-import {retailReference,invoiceRetailReference,paymentRetailReference} from '../lib/retail-reference'
+import {retailReference,invoiceRetailReference,paymentRetailReference,retailReferenceText} from '../lib/retail-reference'
+import {downloadCsv} from '../lib/csv'
 import {ManagerHome, ManagerActivity, ManagerClientContext} from './ManagerPages';
 import {managerNavigation} from '../lib/manager-workspace';
 import {AdminAdvisor} from './AdminAdvisor';
@@ -53,6 +54,8 @@ const useWorkspace = () => {
   return value;
 };
 const date = formatAdminDate;
+const csvName = (page: string) => page + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+const CsvButton = ({ onClick, disabled }: { onClick: () => void; disabled: boolean }) => <button type="button" className="admin-secondary" disabled={disabled} onClick={onClick}>Export CSV</button>;
 const fail = (error: unknown) => error instanceof Error ? error.message : String(error);
 const descriptions: Record<string, [string, string]> = {
   advisor: ['AI advisor', 'Source-linked collection review for the owner.'],
@@ -334,7 +337,10 @@ function ClientDirectory() {
 <Metric label="With open balances" value={new Set(data.invoices.filter(i => usdCents(i.outstanding) > 0n).map(i => i.outlet_id)).size} detail="Follow up from Collections" />
 <Metric label="Outstanding · USD" value={formatUsd(sumUsd(data.invoices.map(i => i.outstanding)))} detail="Current invoice balances" />
 </div>
-<Panel title="Client directory">
+<Panel title="Client directory" action={<CsvButton disabled={!shown.length} onClick={() => downloadCsv(csvName('clients'), [
+  ['Client', 'Province', 'Area', 'Outlet type', 'Owner', 'Phone', 'Balance USD', 'Payment status', 'Status'],
+  ...shown.map(c => [c.retail_name, c.province, c.area, c.outlet_type, c.owner_name ?? '', toEnglishDigits(c.owner_phone ?? ''), String(sumUsd(balances.get(c.id) ?? [])), clientPaymentStatus(byClient.get(c.id) ?? []), c.archived_at ? 'Archived' : 'Active'])
+])} />}>
 <input className="admin-filter" type="search" aria-label="Search client directory" placeholder="Search clients or area" value={query} onChange={e => setQuery(e.target.value)} />{error && <p role="alert">{error}</p>}<div className="admin-table-scroll">
 <table className="admin-table">
 <thead>
@@ -380,7 +386,10 @@ function InvoiceRegister() {
 <Metric label="Allocated collections · USD" value={formatUsd(sumUsd(data.invoices.map(i => i.collected)))} detail="Linked to invoices · all time" />
 <Metric label="Open balance · USD" value={formatUsd(sumUsd(data.invoices.map(i => i.outstanding)))} detail="Current invoice balances" />
 </div>
-<Panel title="Invoice register">
+<Panel title="Invoice register" action={<CsvButton disabled={!shown.length} onClick={() => downloadCsv(csvName('invoices'), [
+  ['Invoice', 'Client', 'Issued', 'Due', 'Total USD', 'Collected USD', 'Balance USD', 'Payment status'],
+  ...[...shown].sort((a, b) => b.created_at.localeCompare(a.created_at)).map(i => [adminInvoiceLabel(i), retailReferenceText(invoiceRetailReference(i, data.clients)), date(i.created_at), i.due_date ?? '', String(i.total), String(i.collected), String(i.outstanding), i.payment_status])
+])} />}>
 <div className="admin-toolbar">
 <input type="search" aria-label="Search invoices" placeholder="Search invoices or client" value={query} onChange={e => setQuery(e.target.value)} />
 <select aria-label="Payment status" value={status} onChange={e => setStatus(e.target.value)}>{['All', 'Paid', 'Partially paid', 'Unpaid'].map(s => <option key={s}>{s}</option>)}</select>
@@ -455,7 +464,10 @@ function Collections() {
             })}</tbody>
 </table>
 </div>{!data.invoices.some(i => usdCents(i.outstanding) > 0n) && <p className="admin-empty">No outstanding invoices.</p>}</Panel>
-<Panel title="Collection history">
+<Panel title="Collection history" action={<CsvButton disabled={!data.cash.length} onClick={() => downloadCsv(csvName('payments'), [
+  ['Recorded', 'Event', 'Method', 'Retail', 'Amount USD', 'Invoice', 'Note'],
+  ...[...data.cash].sort((a, b) => b.collected_at.localeCompare(a.collected_at)).map(row => { const inv = data.invoices.find(i => i.id === row.order_id); return [date(row.collected_at), row.entry_type, row.method ?? '', retailReferenceText(paymentRetailReference(row, data.invoices, data.clients)), String(row.amount), inv ? adminInvoiceLabel(inv) : 'Unallocated', row.note ?? ''] })
+])} />}>
 <div className="admin-table-scroll">
 <table className="admin-table">
 <thead>

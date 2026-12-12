@@ -46,8 +46,8 @@ export async function openCaptureSession(db: LocalDb, ownerId: string, outletId:
   await assertWorkspaceOwner(db,ownerId)
   return db.transaction('rw',db.capture_sessions,async () => {
     const open = (await db.capture_sessions.where('[owner_id+outlet_id]').equals([ownerId,outletId]).toArray()).filter(row => !row.finished_at)
-    /** The server allows one order per visit, so a visit that already has an order is never reused for the next order. A survey may still use it. */
-    const found = open.find(row => source !== 'order' || !row.order_taken)
+    /** The server allows one order per visit, so a visit with an order is never reused for the next order. A survey may use it only while it is still unfinished. */
+    const found = open.find(row => !row.order_taken || (source !== 'order' && !row.finish_requested))
     if (found) return found
     for (const row of open) if (row.order_taken && !row.finish_requested) await db.capture_sessions.update(row.id,{finish_requested:true})
     const row: CaptureSession = {start_source:source,start_protocol:2,id:crypto.randomUUID(),owner_id:ownerId,outlet_id:outletId,opened_at:new Date().toISOString(),finish_operation_id:crypto.randomUUID()}
@@ -55,9 +55,13 @@ export async function openCaptureSession(db: LocalDb, ownerId: string, outletId:
     return row
   })
 }
-/** Record that the server accepted an order for this visit (or already holds one), so the next order opens a new visit. */
+const unsavedSurvey = (d: CaptureDraft) => d.status==='rejected' || (d.status==='editing' && Boolean(d.version_id || d.brand_id || Object.values(d.raw_answers).some(Boolean)))
+/** The server accepted an order for this visit (or already holds one). Owner rule: that finishes the visit, unless a survey is still half filled. */
 export async function markOrderTaken(db: LocalDb, sessionId: string) {
-  await db.capture_sessions.update(sessionId,{order_taken:true})
+  await db.transaction('rw',[db.capture_sessions,db.capture_drafts],async () => {
+    const half=await db.capture_drafts.where('session_id').equals(sessionId).filter(unsavedSurvey).count()
+    await db.capture_sessions.update(sessionId,half ? {order_taken:true} : {order_taken:true,finish_requested:true})
+  })
 }
 export function newSurveyDraft(session: CaptureSession): CaptureDraft {
   const at = new Date().toISOString()
@@ -98,7 +102,7 @@ export async function requestCaptureFinish(db: LocalDb, ownerId: string, session
     const session=await db.capture_sessions.get(sessionId)
     if (!session || session.owner_id!==ownerId) throw Error('Visit unavailable.')
     const drafts=await db.capture_drafts.where('session_id').equals(sessionId).toArray()
-    if (drafts.some(d=>d.status==='rejected' || (d.status==='editing' && (d.version_id || d.brand_id || Object.values(d.raw_answers).some(Boolean))))) throw Error('Submit or review saved drafts before finishing.')
+    if (drafts.some(unsavedSurvey)) throw Error('Submit or review saved drafts before finishing.')
     await db.capture_sessions.update(sessionId,{finish_requested:true})
   })
 }

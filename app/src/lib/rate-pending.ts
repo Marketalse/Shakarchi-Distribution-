@@ -29,16 +29,11 @@ export async function archiveRejectedRate(db:LocalDb,owner:string,command:Operat
  })
 }
 
-/** Validate before freezing an operation; datetime-local here is explicitly Baghdad time. */
-export function manualRateRequest(rate:string,localExpiry:string,now=Date.now()){
+/** Owner rule (12 Dec 2026): a rate stays in force until a new one is saved. The database needs an end time, so it gets a far one. */
+export const RATE_NO_EXPIRY='2099-12-31T20:59:00.000Z'
+export function manualRateRequest(rate:string){
  if(scaledAmount(rate,8)<=0n)throw Error('Enter an IQD-per-USD rate above zero.')
- const match=/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2}))?$/.exec(localExpiry)
- if(!match)throw Error('Choose a future Baghdad expiry time.')
- const date=new Date(match[1]+':'+(match[2]??'00')+'+03:00')
- if(!Number.isFinite(date.getTime())||date.getTime()<=now)throw Error('Choose an expiry later than now in Baghdad time.')
- // Reject normalized impossible calendar dates rather than silently rolling into another month.
- if(new Date(date.getTime()+3*3600000).toISOString().slice(0,19)!==match[1]+':'+(match[2]??'00'))throw Error('Choose a valid Baghdad expiry time.')
- return {exchange_rate_used:rate,rate_source:'Manual admin entry',valid_until:date.toISOString()}
+ return {exchange_rate_used:rate,rate_source:'Manual admin entry',valid_until:RATE_NO_EXPIRY}
 }
 
 /** An acknowledgment in one tab must not remove a newer tab's pending pointer. */
